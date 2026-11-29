@@ -63,7 +63,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
         title: TITLES[status] ?? 'Erreur',
         status,
         detail,
-        instance: request.path,
+        instance: request.originalUrl.split('?')[0],
         ...(errors && { errors }),
       });
   }

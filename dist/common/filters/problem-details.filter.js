@@ -57,7 +57,7 @@ let ProblemDetailsFilter = ProblemDetailsFilter_1 = class ProblemDetailsFilter {
             title: TITLES[status] ?? 'Erreur',
             status,
             detail,
-            instance: request.path,
+            instance: request.originalUrl.split('?')[0],
             ...(errors && { errors }),
         });
     }
