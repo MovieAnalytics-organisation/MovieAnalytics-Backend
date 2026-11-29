@@ -1,0 +1,45 @@
+import requests
+import os
+import time
+
+api_key = os.getenv("TMDB_API_KEY")
+
+url = "https://api.themoviedb.org/3/discover/movie"
+
+films = []
+
+for year in range(1990, 2026):
+    page = 1
+    total_pages = 1
+
+    while page <= total_pages:
+        params = {
+            "api_key": api_key,
+            "language": "fr-CA",
+            "primary_release_year": year,
+            "page": page
+        }
+
+        response = requests.get(url, params=params, timeout=30)
+
+        if response.status_code == 200:
+            data = response.json()
+
+            total_pages = min(data["total_pages"], 500)
+
+            films.extend(data["results"])
+
+            print(year, page)
+            
+            page += 1
+            time.sleep(0.3)
+        else:
+            print("Erreur :", response.status_code)
+            break
+
+print("Nombre de films récupérés :", len(films))
+
+ids = set(film["id"] for film in films)
+
+print("Nombre de films distincts :", len(film_ids))
+print("Nombre de doublons :", len(films) - len(film_ids))
