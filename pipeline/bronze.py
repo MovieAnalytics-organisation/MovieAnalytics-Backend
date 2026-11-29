@@ -1,8 +1,15 @@
 import requests
 import os
 import time
+from pymongo import MongoClient
+from datetime import datetime, timezone
 
 api_key = os.getenv("TMDB_API_KEY")
+mongo_uri = os.getenv("MONGODB_URI")
+
+client = MongoClient(mongo_uri)
+db = client.get_default_database()
+collection = db["movies_bronze"]
 
 url = "https://api.themoviedb.org/3/discover/movie"
 
@@ -28,6 +35,18 @@ for year in range(1990, 2026):
             total_pages = min(data["total_pages"], 500)
 
             films.extend(data["results"])
+            for film in data["results"]:
+                document = {
+                    "raw": film,
+                    "fetchedAt": datetime.now(timezone.utc),
+                    "runId": None
+                }
+
+                collection.update_one(
+                    {"_id": film["id"]},
+                    {"$set": document},
+                    upsert=True
+                )
 
             print(year, page)
             
@@ -39,7 +58,7 @@ for year in range(1990, 2026):
 
 print("Nombre de films récupérés :", len(films))
 
-ids = set(film["id"] for film in films)
+film_ids = set(film["id"] for film in films)
 
 print("Nombre de films distincts :", len(film_ids))
 print("Nombre de doublons :", len(films) - len(film_ids))
