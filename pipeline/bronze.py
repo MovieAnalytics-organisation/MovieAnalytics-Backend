@@ -74,3 +74,4 @@ film_ids = set(film["id"] for film in films)
 
 print("Nombre de films distincts :", len(film_ids))
 print("Nombre de doublons :", len(films) - len(film_ids))
+print("Nombre de films dans MongoDB :", collection.count_documents({}))
