@@ -27,5 +27,4 @@ __pycache__/
 .venv/
 
 # Fichiers locaux personnels
-CLAUDE.md
 .claude/
