@@ -18,6 +18,7 @@ films = []
 for year in range(1990, 2026):
     page = 1
     total_pages = 1
+    tentatives = 0
 
     while page <= total_pages:
         params = {
@@ -30,6 +31,7 @@ for year in range(1990, 2026):
         response = requests.get(url, params=params, timeout=30)
 
         if response.status_code == 200:
+            tentatives = 0
             data = response.json()
 
             total_pages = min(data["total_pages"], 500)
@@ -52,6 +54,16 @@ for year in range(1990, 2026):
             
             page += 1
             time.sleep(0.3)
+
+        elif response.status_code == 429:
+            tentatives += 1
+
+            if tentatives >= 3:
+                raise Exception("Limite de requêtes atteinte")
+
+            print("Trop de requêtes, nouvelle tentative dans 10 secondes")
+            time.sleep(10)
+
         else:
             print("Erreur :", response.status_code)
             break
