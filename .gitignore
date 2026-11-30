@@ -14,8 +14,17 @@ coverage/
 # Journaux
 *.log
 npm-debug.log*
+logs/
 
 # Fichiers propres aux outils et au système
 .vscode/
 .idea/
 .DS_Store
+
+# Python (pipeline)
+__pycache__/
+*.pyc
+.venv/
+
+# Fichiers locaux personnels
+.claude/
