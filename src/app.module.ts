@@ -1,4 +1,8 @@
+
 import { Module } from '@nestjs/common';
+import * as Joi from 'joi';
+
+import { MoviesModule } from './modules/movies/movies.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import Joi from 'joi';
@@ -16,13 +20,23 @@ import { WatchlistModule } from './watchlist/watchlist.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      validationSchema: Joi.object({
+        NODE_ENV: Joi.string()
+          .valid('development', 'test', 'production')
+          .default('development'),
+        PORT: Joi.number().port().default(3000),
+      }),
+      validationOptions: {
+        libraryOptions: {
+          allowUnknown: true,
+          abortEarly: false,
+        },
+      },
+    }),
+    MoviesModule,
       load: [databaseConfig],
       validationSchema: Joi.object({
         MONGODB_URI: Joi.string().uri().required(),
-        PORT: Joi.number().default(3000),
-        NODE_ENV: Joi.string()
-          .valid('development', 'production', 'test')
-          .default('development'),
       }),
     }),
     MongooseModule.forRootAsync({

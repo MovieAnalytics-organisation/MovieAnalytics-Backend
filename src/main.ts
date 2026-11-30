@@ -6,9 +6,9 @@ import { configureSwagger } from './configure-swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  configureApp(app);
-  configureSwagger(app);
+  app.setGlobalPrefix('api');
 
   await app.listen(process.env.PORT ?? 3000);
 }
+
 bootstrap();
