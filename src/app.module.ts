@@ -1,8 +1,4 @@
-
 import { Module } from '@nestjs/common';
-import * as Joi from 'joi';
-
-import { MoviesModule } from './modules/movies/movies.module';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import Joi from 'joi';
@@ -20,11 +16,15 @@ import { WatchlistModule } from './watchlist/watchlist.module';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      load: [databaseConfig],
       validationSchema: Joi.object({
         NODE_ENV: Joi.string()
           .valid('development', 'test', 'production')
           .default('development'),
         PORT: Joi.number().port().default(3000),
+        MONGODB_URI: Joi.string()
+          .uri({ scheme: ['mongodb', 'mongodb+srv'] })
+          .required(),
       }),
       validationOptions: {
         libraryOptions: {
@@ -33,14 +33,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         },
       },
     }),
-    MoviesModule,
-      load: [databaseConfig],
-      validationSchema: Joi.object({
-        MONGODB_URI: Joi.string().uri().required(),
-      }),
-    }),
     MongooseModule.forRootAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('database.uri'),
@@ -48,9 +41,9 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       }),
     }),
     HealthModule,
+    MoviesModule,
     PipelineModule,
     CollectModule,
-    MoviesModule,
     ListsModule,
     StatsModule,
     UsersModule,
