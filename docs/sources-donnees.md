@@ -14,7 +14,7 @@ Les données utilisées dans notre projet proviennent de The Movie Database
 
 ## 2. Conditions de réutilisation
 
-L'API TMDB est accessible gratuitement pour une utilisation.
+L'API TMDB est accessible gratuitement pour une utilisation non commerciale.
 
 MovieAnalytics est un projet scolaire sans objectif commercial.
 
@@ -60,41 +60,60 @@ La clé API est conservée dans la variable d'environnement TMDB_API_KEY.
 | overview | Description du film |
 | poster_path | Chemin de l'affiche |
 
+
+
+
+
 ## 5. Stockage et unicité
 
 Chaque observation correspond à un film identifié par son identifiant TMDB.
 
-Les données brutes seront stockées dans la collection movies_bronze
-de MongoDB.
+Les données brutes sont stockées dans la collection movies_bronze
+de la base bookmymovie dans MongoDB Atlas.
 
-Le mécanisme d'upsert permettra d'insérer les nouveaux films et de
+Le mécanisme d'upsert permet d'insérer les nouveaux films et de
 mettre à jour les films existants sans créer de doublons.
+
+L'identifiant TMDB est utilisé comme identifiant unique (_id).
+
+Chaque document contient les champs suivants :
+
+- _id : identifiant TMDB du film.
+- raw : données brutes récupérées depuis l'API.
+- fetchedAt : date et heure de récupération en UTC.
+- runId : identifiant de l'exécution, actuellement non renseigné.
 
 ## 6. Volume et dates de collecte
 
 - Objectif : au moins 100 000 films distincts.
 - Test de collecte : 100 films distincts, sans doublon.
-- Date du test : 29 novembre 2026.
-- Volume final dans MongoDB : à compléter.
-- Date de collecte finale : à compléter.
+- Période des films collectés : 1990 à 2025.
+- Volume final dans MongoDB : 333 264 films distincts.
+
+Résultats de la dernière exécution :
+
+- Films récupérés : 266 665.
+- Films distincts : 266 219.
+- Doublons détectés : 446.
+
+L'objectif minimum de 100 000 films distincts a été atteint.
 
 ## 7. Gestion des erreurs et reprise
 
 Une pause de 0,3 seconde est effectuée entre les requêtes.
 
-En cas d'erreur HTTP 429, le mécanisme prévu attend 10 secondes
+En cas d'erreur HTTP 429, le script attend 10 secondes
 avant de réessayer la requête. La collecte s'arrête après trois
 erreurs 429 consécutives.
 
-La reprise prévue consiste à relancer le script de collecte.
-L'upsert permettra d'éviter les doublons dans MongoDB.
+Le mécanisme d'upsert a permis de conserver les films déjà
+enregistrés sans créer de doublons.
 
 ## 8. Limites des données
 
 - Certains films peuvent contenir des informations manquantes.
 - Certains films possèdent peu ou aucun vote.
 - Les notes et la popularité peuvent évoluer dans le temps.
-- La limite de 500 pages par année peut réduire la représentativité
-  des films collectés.
+- - Les résultats sont triés par popularité par défaut. La   limite de 500 pages par année peut donc favoriser les films   populaires.
 - Les résultats représentent les données disponibles sur TMDB
   et non l'ensemble des films existants.
