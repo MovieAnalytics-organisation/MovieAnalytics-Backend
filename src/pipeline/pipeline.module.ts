@@ -1,13 +1,33 @@
+
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
-import { PipelineRun, PipelineRunSchema } from './schemas/pipeline-run.schema';
+
+import { PythonExecutionService } from './python-execution.service';
+import { PipelineScheduler } from './pipeline.scheduler';
+import {
+  PipelineRun,
+  PipelineRunSchema,
+} from './schemas/pipeline-run.schema';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: PipelineRun.name, schema: PipelineRunSchema },
+      {
+        name: PipelineRun.name,
+        schema: PipelineRunSchema,
+      },
     ]),
   ],
-  exports: [MongooseModule],
+
+  // Déclaration des services NestJS
+  providers: [
+    PythonExecutionService,
+    PipelineScheduler,
+  ],
+
+  exports: [
+    MongooseModule,
+    PythonExecutionService,
+  ],
 })
 export class PipelineModule {}

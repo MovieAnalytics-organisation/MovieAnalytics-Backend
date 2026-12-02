@@ -1,7 +1,10 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ScheduleModule } from '@nestjs/schedule';
 import Joi from 'joi';
+
 import { CollectModule } from './collect/collect.module';
 import databaseConfig from './config/database.config';
 import { HealthModule } from './health/health.module';
@@ -21,7 +24,9 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         NODE_ENV: Joi.string()
           .valid('development', 'test', 'production')
           .default('development'),
+
         PORT: Joi.number().port().default(3000),
+
         MONGODB_URI: Joi.string()
           .uri({ scheme: ['mongodb', 'mongodb+srv'] })
           .required(),
@@ -33,13 +38,19 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         },
       },
     }),
+
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('database.uri'),
-        autoIndex: configService.get<string>('NODE_ENV') !== 'production',
+        autoIndex:
+          configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
+
+    // Activer les tâches automatiques NestJS
+    ScheduleModule.forRoot(),
+
     HealthModule,
     MoviesModule,
     PipelineModule,
