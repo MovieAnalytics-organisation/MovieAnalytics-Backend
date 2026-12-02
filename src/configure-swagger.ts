@@ -13,6 +13,7 @@ export function configureSwagger(app: INestApplication): void {
     .addTag('Bookings', 'Gestion des réservations')
     .addTag('Analytics', 'Résultats Gold et analyses')
     .addTag('Pipeline', 'Collecte et traitement des données (administrateur)')
+    .addTag('Stats', 'Résultats Gold pour le tableau de bord utilisateur')
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
