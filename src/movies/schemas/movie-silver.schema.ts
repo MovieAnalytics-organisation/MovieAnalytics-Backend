@@ -80,4 +80,7 @@ MovieSilverSchema.index({ language: 1 });
 MovieSilverSchema.index({ voteAverage: -1 });
 MovieSilverSchema.index({ runtime: 1 });
 MovieSilverSchema.index({ popularity: -1 });
-MovieSilverSchema.index({ title: 'text' });
+MovieSilverSchema.index({ title: 'text' }, {
+  default_language: 'none',
+  language_override: 'searchLanguage'
+});
