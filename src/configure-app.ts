@@ -4,8 +4,18 @@ import {
   ValidationPipe,
   VersioningType,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { ValidationError } from 'class-validator';
+import type { Express } from 'express';
+import helmet from 'helmet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import {
+  CORS_ALLOWED_HEADERS,
+  CORS_EXPOSED_HEADERS,
+  CORS_METHODS,
+  parseClientOrigins,
+  TRUSTED_PROXY_HOPS,
+} from './config/security.config';
 
 function collectValidationMessages(
   errors: ValidationError[],
@@ -31,6 +41,23 @@ function collectValidationMessages(
 }
 
 export function configureApp(app: INestApplication): void {
+  const configService = app.get(ConfigService);
+
+  if (configService.get<string>('NODE_ENV') === 'production') {
+    const expressApp = app.getHttpAdapter().getInstance() as Express;
+    expressApp.set('trust proxy', TRUSTED_PROXY_HOPS);
+  }
+
+  app.use(helmet());
+
+  app.enableCors({
+    origin: parseClientOrigins(configService.getOrThrow<string>('CLIENT_URL')),
+    methods: CORS_METHODS,
+    allowedHeaders: CORS_ALLOWED_HEADERS,
+    exposedHeaders: CORS_EXPOSED_HEADERS,
+    credentials: false,
+  });
+
   app.setGlobalPrefix('api');
 
   app.enableVersioning({
