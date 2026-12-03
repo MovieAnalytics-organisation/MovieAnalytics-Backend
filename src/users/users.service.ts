@@ -72,6 +72,11 @@ export class UsersService {
     };
   }
 
+  async findRoleById(id: string): Promise<Role | null> {
+    const user = await this.usersRepository.findById(id);
+    return user ? user.role : null;
+  }
+
   async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
     const user = await this.usersRepository.findByEmailWithPasswordHash(email);
 

@@ -455,11 +455,11 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 ## 12. Sécurité
 
 - **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`). Une route oubliée est donc protégée (401 sans jeton valide).
-- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle du jeton (jamais une valeur envoyée par le client). Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
-- **Mots de passe** hachés avec bcrypt.
+- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle relu en base à chaque requête (jamais une valeur envoyée par le client) : un compte supprimé est refusé (401) et un changement de rôle s'applique tout de suite, sans attendre l'expiration du jeton. Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
+- **Mots de passe** hachés avec bcrypt, limités à 72 octets (au-delà, bcrypt ignorerait la fin du mot de passe).
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
-- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par heure ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. Quand `NODE_ENV` vaut `production`, `trust proxy` est réglé à 1 pour lire l'adresse IP réelle dans `X-Forwarded-For` (hébergement derrière un proxy) ; en développement, cet en-tête est ignoré.
+- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par heure ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. `trust proxy` vaut `TRUST_PROXY_HOPS` : avec `1`, l'adresse IP réelle est lue dans `X-Forwarded-For` (hébergement derrière un proxy) ; avec `0` (par défaut), cet en-tête est ignoré, pour qu'un client ne puisse pas changer d'adresse IP en le falsifiant.
 - **En-têtes de sécurité** : `helmet` avec ses réglages par défaut (retire `X-Powered-By`, ajoute `X-Content-Type-Options`, `Strict-Transport-Security`, `Content-Security-Policy`, etc.). Swagger UI (`/docs`) fonctionne avec ces réglages.
 - **CORS** : liste blanche stricte définie par `CLIENT_URL` (une ou plusieurs origines séparées par des virgules, correspondance exacte, jamais de `*`). Méthodes `GET`, `POST`, `PATCH`, `DELETE` et `OPTIONS` ; en-têtes autorisés `Authorization` et `Content-Type` ; `credentials` désactivé (le jeton passe par l'en-tête, pas par un cookie) ; en-têtes exposés `Location` et `Retry-After`. Une origine absente de la liste ne reçoit aucun `Access-Control-Allow-Origin`.
 - **MongoDB Atlas** : utilisateur dédié aux droits limités, liste d'adresses IP autorisées.
@@ -502,8 +502,9 @@ MONGODB_URI=
 JWT_SECRET=
 JWT_EXPIRES_IN=1h
 CLIENT_URL=http://localhost:5173
+TRUST_PROXY_HOPS=0
 ```
-`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`.
+`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
 Prévues, pas encore utilisées par le code ni présentes dans `.env.example` :
 ```env
@@ -563,6 +564,8 @@ cd pipeline && python run.py
 | Routes | Postman | `docs/postman/BookMyMovie.postman_collection.json` |
 
 Scénarios de sécurité testés : route admin sans jeton (401), avec un jeton user (403), entrée invalide (400), tentative d'injection NoSQL (400), trop de requêtes (429).
+
+Les tests de sécurité (`test/security/`) n'ont besoin ni de MongoDB ni du fichier `.env` : `npm run test:e2e -- security`.
 
 ---
 

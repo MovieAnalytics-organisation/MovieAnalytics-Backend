@@ -57,6 +57,14 @@ import { WatchlistModule } from './watchlist/watchlist.module';
             then: Joi.required(),
             otherwise: Joi.optional().default(DEFAULT_CLIENT_URL),
           }),
+        TRUST_PROXY_HOPS: Joi.number()
+          .integer()
+          .min(0)
+          .when('NODE_ENV', {
+            is: 'production',
+            then: Joi.required(),
+            otherwise: Joi.optional().default(0),
+          }),
       }),
       validationOptions: {
         libraryOptions: {

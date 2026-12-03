@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsByteLength, IsEmail, IsString, MinLength } from 'class-validator';
 
 export class CreateUserDto {
   @ApiProperty({
@@ -15,7 +15,8 @@ export class CreateUserDto {
   email: string;
 
   @ApiProperty({
-    description: 'Mot de passe en clair, jamais conservé tel quel',
+    description:
+      'Mot de passe en clair, jamais conservé tel quel : au moins 8 caractères et au plus 72 octets (une lettre accentuée compte pour 2 octets)',
     example: 'MotDePasse123',
     minLength: 8,
     maxLength: 72,
@@ -25,8 +26,9 @@ export class CreateUserDto {
   @MinLength(8, {
     message: 'Le mot de passe doit contenir au moins 8 caractères.',
   })
-  @MaxLength(72, {
-    message: 'Le mot de passe doit contenir au plus 72 caractères.',
+  @IsByteLength(0, 72, {
+    message:
+      'Le mot de passe doit contenir au plus 72 octets (une lettre accentuée compte pour 2 octets).',
   })
   password: string;
 }
