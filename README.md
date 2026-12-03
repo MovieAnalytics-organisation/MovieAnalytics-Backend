@@ -381,7 +381,7 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
-| POST | `/auth/register` | public | Créer un compte |
+| POST | `/users` | public | Créer un compte (rôle `user` imposé) |
 | POST | `/auth/login` | public | Obtenir un jeton JWT |
 | GET | `/movies` | user | Catalogue paginé, filtré et trié |
 | GET | `/movies/search?q=` | user | Recherche par titre |
@@ -405,7 +405,7 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
 ### Paramètres de `GET /movies`
-`genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 50).
+`genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 100).
 
 ### Exemple
 ```http
@@ -414,7 +414,7 @@ Authorization: Bearer <jeton>
 ```
 ```json
 {
-  "data": [ { "id": 278, "title": "...", "year": 1994, "voteAverage": 8.7 } ],
+  "items": [ { "id": 278, "title": "...", "year": 1994, "voteAverage": 8.7 } ],
   "page": 1,
   "limit": 20,
   "total": 4821,
@@ -442,7 +442,7 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
   "status": 400,
   "detail": "Les données envoyées sont invalides.",
   "instance": "/api/v1/movies",
-  "errors": ["minRating must be a number"]
+  "errors": ["Le paramètre minRating doit être un nombre."]
 }
 ```
 
