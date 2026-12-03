@@ -405,6 +405,9 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
+### Authentification dans Swagger
+Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
+
 ### Paramètres de `GET /movies`
 `genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 100).
 

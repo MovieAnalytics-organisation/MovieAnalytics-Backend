@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
@@ -79,6 +80,7 @@ export class UsersController {
   }
 
   @Get('me')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: "Consulter le profil de l'utilisateur connecté" })
   @ApiOkResponse({
     description: "Le profil de l'utilisateur connecté.",

@@ -3,6 +3,7 @@ import { MoviesService } from '../../services/movies/movies.service';
 import { CreateMovieDto } from '../../dto/create-movie.dto/create-movie.dto';
 import { Public } from '../../../../common/decorators/public.decorator';
 import { Roles } from '../../../../common/decorators/roles.decorator';
+import { ApiBearerAuth } from '@nestjs/swagger';
 
 @Controller('movies')
 export class MoviesController {
@@ -23,6 +24,7 @@ export class MoviesController {
     }
 
     @Roles('admin')
+    @ApiBearerAuth('bearer')
     @Post()
     create(@Body() dto: CreateMovieDto) {
         return this.movieService.create(dto);
