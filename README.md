@@ -384,45 +384,45 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | POST | `/users` | public | Créer un compte (rôle `user` imposé) |
 | POST | `/auth/tokens` | public | Se connecter : obtenir un jeton JWT |
 | GET | `/users/me` | user | Profil de l'utilisateur connecté |
-| GET | `/movies` | user | Catalogue paginé, filtré et trié |
-| GET | `/movies/search?q=` | user | Recherche par titre |
-| GET | `/movies/:id` | user | Détail d'un film |
-| GET | `/movies/:id/recommendations` | user | Recommandations de notre modèle |
+| GET | `/movies` | public | Catalogue paginé, filtré et trié, avec recherche (q) |
+| GET | `/movies/:tmdbId` | public | Détail d'un film |
+| GET | `/movies/:tmdbId/recommendations` | user | Recommandations de notre modèle |
 | POST | `/movies` | admin | Ajouter un film |
-| PATCH | `/movies/:id` | admin | Modifier un film |
-| DELETE | `/movies/:id` | admin | Supprimer un film |
+| PATCH | `/movies/:tmdbId` | admin | Modifier un film |
+| DELETE | `/movies/:tmdbId` | admin | Supprimer un film |
 | GET | `/lists/now-playing` | user | Films à l'affiche au Canada |
 | GET | `/lists/upcoming` | user | Films à venir |
 | GET | `/lists/trending` | user | Tendances du jour |
-| GET | `/stats/kpis` | user | Indicateurs |
-| GET | `/stats/genres` | user | Notes par genre |
-| GET | `/stats/roi` | user | Rentabilité |
-| GET | `/stats/decades` | user | Évolution par décennie |
+| GET | `/stats/kpis` | public | Indicateurs |
+| GET | `/stats/genres` | public | Notes par genre |
+| GET | `/stats/roi` | public | Rentabilité |
+| GET | `/stats/decades` | public | Évolution par décennie |
 | GET | `/me/watchlist` | user | Voir « Ma liste » |
 | POST | `/me/watchlist/:movieId` | user | Ajouter un film |
 | DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
 | POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement |
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
+| GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
+
+> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`, `POST /admin/pipeline/run`.
+> Les routes admin (`POST`, `PATCH`, `DELETE /movies` et `/admin/*`) seront réservées au rôle `admin` : le guard JWT global les protège déjà par défaut.
 
 ### Authentification dans Swagger
 Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
 
 ### Paramètres de `GET /movies`
-`genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 100).
+`page` (défaut 1), `limit` (défaut 20, max 100), `q` (recherche dans le titre), `genre`, `language` (code ISO 639-1), `year`, `minRating` (0 à 10), `minVotes`, `sort` (`popularity`, `voteAverage`, `voteCount`, `releaseDate`, préfixe `-` pour décroissant ; défaut `-popularity`).
 
 ### Exemple
+Toutes les listes paginées (`/movies`, `/admin/pipeline/runs`) renvoient `{ data, meta: { page, limit, total, totalPages } }`.
 ```http
-GET /api/v1/movies?genre=Drama&minRating=7&sort=rating&order=desc&page=1&limit=20
-Authorization: Bearer <jeton>
+GET /api/v1/movies?genre=Action&minRating=7&sort=-voteAverage&page=1&limit=20
 ```
 ```json
 {
-  "items": [ { "id": 278, "title": "...", "year": 1994, "voteAverage": 8.7 } ],
-  "page": 1,
-  "limit": 20,
-  "total": 4821,
-  "updatedAt": "2026-11-20T03:12:00Z"
+  "data": [ { "tmdbId": 1726, "title": "Iron Man", "year": 2008, "voteAverage": 7.669 } ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1, "updatedAt": "2026-12-01T19:00:00.000Z" }
 }
 ```
 
