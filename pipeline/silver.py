@@ -8,7 +8,7 @@ api_key = os.getenv("TMDB_API_KEY")
 mongo_uri = os.getenv("MONGODB_URI")
 
 client = MongoClient(mongo_uri)
-db = client.get_default_database()
+db = client["bookmymovie"]
 
 bronze = db["movies_bronze"]
 silver = db["movies_silver"]
