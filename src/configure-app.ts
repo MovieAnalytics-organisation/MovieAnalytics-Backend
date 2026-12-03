@@ -14,7 +14,6 @@ import {
   CORS_EXPOSED_HEADERS,
   CORS_METHODS,
   parseClientOrigins,
-  TRUSTED_PROXY_HOPS,
 } from './config/security.config';
 
 function collectValidationMessages(
@@ -43,9 +42,13 @@ function collectValidationMessages(
 export function configureApp(app: INestApplication): void {
   const configService = app.get(ConfigService);
 
-  if (configService.get<string>('NODE_ENV') === 'production') {
+  const trustedProxyHops = Number(
+    configService.get<number | string>('TRUST_PROXY_HOPS') ?? 0,
+  );
+
+  if (trustedProxyHops > 0) {
     const expressApp = app.getHttpAdapter().getInstance() as Express;
-    expressApp.set('trust proxy', TRUSTED_PROXY_HOPS);
+    expressApp.set('trust proxy', trustedProxyHops);
   }
 
   app.use(helmet());

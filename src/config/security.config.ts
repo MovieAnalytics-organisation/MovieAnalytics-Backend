@@ -4,8 +4,6 @@ export const CORS_METHODS = ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'];
 export const CORS_ALLOWED_HEADERS = ['Authorization', 'Content-Type'];
 export const CORS_EXPOSED_HEADERS = ['Location', 'Retry-After'];
 
-export const TRUSTED_PROXY_HOPS = 1;
-
 export const THROTTLE_ERROR_MESSAGE = 'Trop de requêtes. Réessayez plus tard.';
 
 export const GLOBAL_THROTTLE = { ttl: 60_000, limit: 100 };

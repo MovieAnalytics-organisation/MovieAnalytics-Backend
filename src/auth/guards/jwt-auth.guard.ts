@@ -8,6 +8,7 @@ import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator';
 import { ROLES } from '../../users/schemas/user.schema';
+import { UsersService } from '../../users/users.service';
 import type { AuthenticatedRequest, JwtPayload } from '../auth.types';
 
 const BEARER_PATTERN = /^Bearer\s+(\S+)$/i;
@@ -33,6 +34,7 @@ export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly reflector: Reflector,
+    private readonly usersService: UsersService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -66,7 +68,13 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Jeton manquant, invalide ou expiré.');
     }
 
-    request.user = { userId: payload.sub, role: payload.role };
+    const currentRole = await this.usersService.findRoleById(payload.sub);
+
+    if (!currentRole) {
+      throw new UnauthorizedException('Jeton manquant, invalide ou expiré.');
+    }
+
+    request.user = { userId: payload.sub, role: currentRole };
     return true;
   }
 }
