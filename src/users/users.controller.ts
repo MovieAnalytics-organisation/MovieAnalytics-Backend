@@ -7,13 +7,16 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
 import { Public } from '../common/decorators/public.decorator';
 import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
+import { REGISTRATION_THROTTLE } from '../config/security.config';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
 import { UsersService } from './users.service';
@@ -25,6 +28,7 @@ export class UsersController {
 
   @Post()
   @Public()
+  @Throttle(REGISTRATION_THROTTLE)
   @ApiOperation({ summary: 'Créer un compte utilisateur' })
   @ApiCreatedResponse({
     description: 'Le compte a été créé avec le rôle « user ».',
@@ -53,6 +57,16 @@ export class UsersController {
       status: 409,
       detail: 'Cette adresse courriel est déjà utilisée.',
       instance: '/api/v1/users',
+    },
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Trop de créations de compte. Réessayez plus tard.',
+    type: ProblemDetailsDto,
+    headers: {
+      'Retry-After': {
+        description: 'Nombre de secondes à attendre avant de réessayer',
+        schema: { type: 'integer', example: 3600 },
+      },
     },
   })
   async create(
