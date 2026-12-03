@@ -6,6 +6,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Public } from '../common/decorators/public.decorator';
 import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
 import { AuthService } from './auth.service';
 import { CreateTokenDto } from './dto/create-token.dto';
@@ -17,6 +18,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('tokens')
+  @Public()
   @Header('Cache-Control', 'no-store')
   @Header('Pragma', 'no-cache')
   @ApiOperation({ summary: 'Se connecter et obtenir un jeton JWT' })
