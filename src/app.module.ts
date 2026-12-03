@@ -18,15 +18,22 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       isGlobal: true,
       load: [databaseConfig],
       validationSchema: Joi.object({
-        MONGODB_URI: Joi.string().uri().required(),
-        PORT: Joi.number().default(3000),
         NODE_ENV: Joi.string()
-          .valid('development', 'production', 'test')
+          .valid('development', 'test', 'production')
           .default('development'),
+        PORT: Joi.number().port().default(3000),
+        MONGODB_URI: Joi.string()
+          .uri({ scheme: ['mongodb', 'mongodb+srv'] })
+          .required(),
       }),
+      validationOptions: {
+        libraryOptions: {
+          allowUnknown: true,
+          abortEarly: false,
+        },
+      },
     }),
     MongooseModule.forRootAsync({
-      imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('database.uri'),
@@ -34,9 +41,9 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       }),
     }),
     HealthModule,
+    MoviesModule,
     PipelineModule,
     CollectModule,
-    MoviesModule,
     ListsModule,
     StatsModule,
     UsersModule,
