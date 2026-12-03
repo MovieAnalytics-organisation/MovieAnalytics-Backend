@@ -149,7 +149,7 @@ bookmymovie/
 │   ├── users/                    # comptes utilisateurs
 │   ├── watchlist/                # « Ma liste »
 │   ├── pipeline/                 # exécution du Python, suivi pipeline_runs
-│   ├── auth/                     # connexion et JWT (l'inscription passe par users/) ; guards de rôles à venir
+│   ├── auth/                     # connexion, JWT et guards (JWT global, rôles) ; l'inscription passe par users/
 │   └── admin/                    # à venir : routes réservées à l'administrateur
 ├── test/                         # tests e2e (Jest + Supertest)
 ├── package.json
@@ -451,8 +451,8 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 
 ## 12. Sécurité
 
-- **Authentification JWT** sur toutes les routes qui modifient la base.
-- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard.
+- **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`). Une route oubliée est donc protégée (401 sans jeton valide).
+- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle du jeton (jamais une valeur envoyée par le client). Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
 - **Mots de passe** hachés avec bcrypt.
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
