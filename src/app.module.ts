@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import Joi from 'joi';
+import { AuthModule } from './auth/auth.module';
 import { CollectModule } from './collect/collect.module';
 import databaseConfig from './config/database.config';
 import { HealthModule } from './health/health.module';
@@ -25,6 +26,10 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         MONGODB_URI: Joi.string()
           .uri({ scheme: ['mongodb', 'mongodb+srv'] })
           .required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string()
+          .pattern(/^[1-9]\d*[smhd]$/)
+          .default('1h'),
       }),
       validationOptions: {
         libraryOptions: {
@@ -47,6 +52,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     ListsModule,
     StatsModule,
     UsersModule,
+    AuthModule,
     WatchlistModule,
   ],
 })

@@ -149,7 +149,7 @@ bookmymovie/
 │   ├── users/                    # comptes utilisateurs
 │   ├── watchlist/                # « Ma liste »
 │   ├── pipeline/                 # exécution du Python, suivi pipeline_runs
-│   ├── auth/                     # à venir : inscription, connexion, JWT, guards de rôles
+│   ├── auth/                     # connexion et JWT (l'inscription passe par users/) ; guards de rôles à venir
 │   └── admin/                    # à venir : routes réservées à l'administrateur
 ├── test/                         # tests e2e (Jest + Supertest)
 ├── package.json
@@ -382,7 +382,8 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
 | POST | `/users` | public | Créer un compte (rôle `user` imposé) |
-| POST | `/auth/login` | public | Obtenir un jeton JWT |
+| POST | `/auth/tokens` | public | Se connecter : obtenir un jeton JWT |
+| GET | `/users/me` | user | Profil de l'utilisateur connecté |
 | GET | `/movies` | user | Catalogue paginé, filtré et trié |
 | GET | `/movies/search?q=` | user | Recherche par titre |
 | GET | `/movies/:id` | user | Détail d'un film |
@@ -455,7 +456,7 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 - **Mots de passe** hachés avec bcrypt.
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
-- **Limitation de débit** : `@nestjs/throttler`, plus stricte sur `/auth/login`.
+- **Limitation de débit** : `@nestjs/throttler`, plus stricte sur `/auth/tokens`.
 - **En-têtes de sécurité** : `helmet` ; **CORS** limité au domaine du client.
 - **MongoDB Atlas** : utilisateur dédié aux droits limités, liste d'adresses IP autorisées.
 - **HTTPS** obligatoire en production.
@@ -494,17 +495,15 @@ Utilisées aujourd'hui et présentes dans `.env.example` (validées au démarrag
 NODE_ENV=development
 PORT=3000
 MONGODB_URI=
+JWT_SECRET=
+JWT_EXPIRES_IN=1h
 ```
-`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`).
+`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`).
 
 Prévues, pas encore utilisées par le code ni présentes dans `.env.example` :
 ```env
 # Général
 CLIENT_URL=http://localhost:5173
-
-# Sécurité
-JWT_SECRET=
-JWT_EXPIRES_IN=1h
 
 # TMDB
 TMDB_READ_TOKEN=
