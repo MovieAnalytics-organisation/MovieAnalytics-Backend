@@ -4,6 +4,6 @@ import { MoviesService } from './services/movies/movies.service';
 
 @Module({
   controllers: [MoviesController],
-  providers: [MoviesService]
+  providers: [MoviesService],
 })
 export class MoviesModule {}

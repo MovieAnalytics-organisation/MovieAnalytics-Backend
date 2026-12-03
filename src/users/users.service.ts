@@ -1,11 +1,22 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { hash } from 'bcrypt';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UserResponseDto } from './dto/user-response.dto';
+import type { Role } from './schemas/user.schema';
 import { UsersRepository } from './users.repository';
 
 const BCRYPT_COST = 12;
 const DUPLICATE_KEY_ERROR_CODE = 11000;
+
+export interface UserCredentials {
+  id: string;
+  role: Role;
+  passwordHash: string;
+}
 
 function isDuplicateKeyError(error: unknown): boolean {
   return (
@@ -44,5 +55,30 @@ export class UsersService {
       }
       throw error;
     }
+  }
+
+  async findById(id: string): Promise<UserResponseDto> {
+    const user = await this.usersRepository.findById(id);
+
+    if (!user) {
+      throw new NotFoundException("Ce compte n'existe plus.");
+    }
+
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      createdAt: user.createdAt,
+    };
+  }
+
+  async findCredentialsByEmail(email: string): Promise<UserCredentials | null> {
+    const user = await this.usersRepository.findByEmailWithPasswordHash(email);
+
+    if (!user) {
+      return null;
+    }
+
+    return { id: user.id, role: user.role, passwordHash: user.passwordHash };
   }
 }

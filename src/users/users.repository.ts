@@ -16,4 +16,12 @@ export class UsersRepository {
   }): Promise<UserDocument> {
     return this.userModel.create(data);
   }
+
+  findById(id: string): Promise<UserDocument | null> {
+    return this.userModel.findById(id).exec();
+  }
+
+  findByEmailWithPasswordHash(email: string): Promise<UserDocument | null> {
+    return this.userModel.findOne({ email }).select('+passwordHash').exec();
+  }
 }
