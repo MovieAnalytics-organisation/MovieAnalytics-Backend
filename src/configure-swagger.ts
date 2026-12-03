@@ -7,13 +7,11 @@ export function configureSwagger(app: INestApplication): void {
     .setDescription(
       'API REST de collecte, traitement et consultation de données de films (source : TMDB).',
     )
-    .setVersion('1.0.0')
+    .setVersion('1.2.0')
     .addTag('Health', 'État du service')
-    .addTag('Movies', 'Gestion des films')
-    .addTag('Bookings', 'Gestion des réservations')
-    .addTag('Analytics', 'Résultats Gold et analyses')
-    .addTag('Pipeline', 'Collecte et traitement des données (administrateur)')
+    .addTag('Movies', 'Catalogue de films')
     .addTag('Stats', 'Résultats Gold pour le tableau de bord utilisateur')
+    .addTag('Pipeline', 'Collecte et traitement des données (administrateur)')
     .build();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
