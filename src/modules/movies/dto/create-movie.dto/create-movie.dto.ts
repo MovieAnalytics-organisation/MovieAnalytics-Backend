@@ -1,4 +1,4 @@
 export class CreateMovieDto {
-  name: string;
-  type: string;
+    name: string;
+    type: string;
 }

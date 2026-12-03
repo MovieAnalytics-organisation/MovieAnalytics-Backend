@@ -4,20 +4,22 @@ import { CreateMovieDto } from '../../dto/create-movie.dto/create-movie.dto';
 
 @Controller('movies')
 export class MoviesController {
-  constructor(private readonly movieService: MoviesService) {}
+    constructor(
+        private readonly movieService: MoviesService,
+    ) {}
 
-  @Get()
-  findAll() {
-    return this.movieService.findAll();
-  }
+    @Get()
+    findAll() {
+        return this.movieService.findAll();
+    }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.movieService.findOne(id);
-  }
+    @Get(':id')
+    findOne(@Param('id') id: string) {
+        return this.movieService.findOne(id);
+    }
 
-  @Post()
-  create(@Body() dto: CreateMovieDto) {
-    return this.movieService.create(dto);
-  }
+    @Post()
+    create(@Body() dto: CreateMovieDto) {
+        return this.movieService.create(dto);
+    }
 }
