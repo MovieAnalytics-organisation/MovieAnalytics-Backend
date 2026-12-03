@@ -1,26 +1,29 @@
+
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
-// Les types de déclenchement
-export const PIPELINE_TRIGGERS = ['cron', 'manual'] as const;
+// Types de déclenchement
+export const PIPELINE_TRIGGERS = [
+  'scheduled',
+  'manual',
+] as const;
 
 export type PipelineTrigger =
   (typeof PIPELINE_TRIGGERS)[number];
 
-// Les statuts possibles
+// Statuts du pipeline
 export const PIPELINE_STATUSES = [
   'running',
-  'success',
+  'succeeded',
   'failed',
 ] as const;
 
 export type PipelineStatus =
   (typeof PIPELINE_STATUSES)[number];
 
-// Compteurs du pipeline
+// Volumes de données traitées
 @Schema({ _id: false, versionKey: false })
 export class PipelineRunCounts {
-
   @Prop({ type: Number, default: 0 })
   fetched: number;
 
@@ -44,11 +47,9 @@ export const PipelineRunCountsSchema =
 })
 export class PipelineRun {
 
-  // Type de traitement
   @Prop({ type: String, default: 'full' })
   type: string;
 
-  // Date de début
   @Prop({
     type: Date,
     required: true,
@@ -56,19 +57,15 @@ export class PipelineRun {
   })
   startedAt: Date;
 
-  // Date de fin
   @Prop({ type: Date, default: null })
   endedAt: Date | null;
 
-  // Durée en millisecondes
   @Prop({ type: Number, default: null })
   durationMs: number | null;
 
-  // Code de sortie du script Python
   @Prop({ type: Number, default: null })
   exitCode: number | null;
 
-  // Déclenchement manuel ou automatique
   @Prop({
     type: String,
     enum: PIPELINE_TRIGGERS,
@@ -76,7 +73,6 @@ export class PipelineRun {
   })
   trigger: PipelineTrigger;
 
-  // État de l'exécution
   @Prop({
     type: String,
     enum: PIPELINE_STATUSES,
@@ -84,25 +80,21 @@ export class PipelineRun {
   })
   status: PipelineStatus;
 
-  // Nombre de films traités
+  // null signifie que Python n'a pas fourni les volumes
   @Prop({
     type: PipelineRunCountsSchema,
-    default: () => ({}),
+    default: null,
   })
-  counts: PipelineRunCounts;
+  counts: PipelineRunCounts | null;
 
-  // Messages d'erreur
   @Prop({ type: [String], default: [] })
   errorMessages: string[];
 }
 
-// Type du document MongoDB
 export type PipelineRunDocument =
   HydratedDocument<PipelineRun>;
 
-// Créer le schéma Mongoose
 export const PipelineRunSchema =
   SchemaFactory.createForClass(PipelineRun);
 
-// Index pour retrouver les dernières exécutions
 PipelineRunSchema.index({ startedAt: -1 });

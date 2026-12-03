@@ -1,10 +1,20 @@
 
+import json
 import sys
 
-# Petit script pour tester le lancement depuis NestJS
 print("Démarrage du pipeline Python")
+
+# Ce script est un test : aucun film n'est traité
+counts = {
+    "fetched": 0,
+    "inserted": 0,
+    "updated": 0,
+    "rejected": 0,
+}
 
 print("Test du pipeline réussi")
 
-# Code 0 = exécution réussie
+# Communiquer les volumes à NestJS
+print("PIPELINE_COUNTS=" + json.dumps(counts), flush=True)
+
 sys.exit(0)

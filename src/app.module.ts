@@ -5,6 +5,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
 import Joi from 'joi';
 
+import { AdminModule } from './admin/admin.module';
 import { CollectModule } from './collect/collect.module';
 import databaseConfig from './config/database.config';
 import { HealthModule } from './health/health.module';
@@ -17,6 +18,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
   imports: [
+    // Configuration des variables d'environnement
     ConfigModule.forRoot({
       isGlobal: true,
       load: [databaseConfig],
@@ -39,6 +41,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       },
     }),
 
+    // Connexion à MongoDB
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -48,12 +51,14 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       }),
     }),
 
-    // Activer les tâches automatiques NestJS
+    // Activer les tâches automatiques
     ScheduleModule.forRoot(),
 
+    // Modules de l'application
     HealthModule,
     MoviesModule,
     PipelineModule,
+    AdminModule,
     CollectModule,
     ListsModule,
     StatsModule,

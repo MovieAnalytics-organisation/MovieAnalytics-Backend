@@ -1,6 +1,7 @@
 
+import { ConflictException } from '@nestjs/common';
 import { PipelineScheduler } from './pipeline.scheduler';
-import { PythonExecutionService } from './python-execution.service';
+import { PipelineService } from './pipeline.service';
 
 describe('PipelineScheduler', () => {
 
@@ -15,15 +16,13 @@ describe('PipelineScheduler', () => {
     }
   });
 
-  it('ne doit pas lancer Python si le cron est désactivé', async () => {
-
+  it('ne doit pas lancer le pipeline si le cron est désactivé', async () => {
     process.env.PIPELINE_CRON_ENABLED = 'false';
 
-    // Simuler le service Python sans lancer de script
     const executer = jest.fn();
 
     const service = new PipelineScheduler(
-      { executer } as unknown as PythonExecutionService,
+      { executer } as unknown as PipelineService,
     );
 
     await service.executerChaqueNuit();
@@ -31,24 +30,57 @@ describe('PipelineScheduler', () => {
     expect(executer).not.toHaveBeenCalled();
   });
 
-  it('doit lancer Python si le cron est activé', async () => {
-
+  it('doit lancer le pipeline si le cron est activé', async () => {
     process.env.PIPELINE_CRON_ENABLED = 'true';
 
-    // Simuler une exécution Python réussie
     const executer = jest.fn().mockResolvedValue({
-      exitCode: 0,
-      stdout: 'Test réussi',
-      stderr: '',
-      timeout: false,
+      status: 'succeeded',
     });
 
     const service = new PipelineScheduler(
-      { executer } as unknown as PythonExecutionService,
+      { executer } as unknown as PipelineService,
     );
 
     await service.executerChaqueNuit();
 
+    // Nouvelle valeur demandée par l'issue #44
+    expect(executer).toHaveBeenCalledWith('scheduled');
     expect(executer).toHaveBeenCalledTimes(1);
+  });
+
+  it('doit gérer un conflit entre deux exécutions', async () => {
+    process.env.PIPELINE_CRON_ENABLED = 'true';
+
+    const executer = jest.fn().mockRejectedValue(
+      new ConflictException('Un pipeline est déjà en cours.'),
+    );
+
+    const service = new PipelineScheduler(
+      { executer } as unknown as PipelineService,
+    );
+
+    await expect(
+      service.executerChaqueNuit(),
+    ).resolves.toBeUndefined();
+
+    expect(executer).toHaveBeenCalledWith('scheduled');
+  });
+
+  it('doit gérer un échec du pipeline', async () => {
+    process.env.PIPELINE_CRON_ENABLED = 'true';
+
+    const executer = jest.fn().mockResolvedValue({
+      status: 'failed',
+    });
+
+    const service = new PipelineScheduler(
+      { executer } as unknown as PipelineService,
+    );
+
+    await expect(
+      service.executerChaqueNuit(),
+    ).resolves.toBeUndefined();
+
+    expect(executer).toHaveBeenCalledWith('scheduled');
   });
 });
