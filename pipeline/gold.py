@@ -13,6 +13,8 @@ silver = db["movies_silver"]
 gold_genres = db["gold_genres"]
 gold_languages = db["gold_languages"]
 gold_popularity_rating = db["gold_popularity_rating"]
+gold_kpis = db["gold_kpis"]
+daily_lists_silver = db["daily_lists_silver"]
 
 films = list(silver.find())
 
@@ -143,19 +145,16 @@ for genre, stats in notes_par_genre.iterrows():
 print("Statistiques Q3 enregistrees dans Gold.")
 
 
-# ==========================================
-# ISSUE 33 - GOLD Q4 : POPULARITE ET NOTES
-# ==========================================
 
 MIN_VOTES_CORRELATION = 100
 MAX_SAMPLE_SIZE = 2000
 
-# Recuperer les donnees necessaires
+
 df_corr = df[
     ["_id", "title", "genres", "voteAverage", "voteCount", "popularity"]
 ].copy()
 
-# Nettoyer les valeurs numeriques
+
 for colonne in ["voteAverage", "voteCount", "popularity"]:
     df_corr[colonne] = pd.to_numeric(
         df_corr[colonne], errors="coerce"
@@ -165,7 +164,7 @@ df_corr = df_corr.dropna(
     subset=["voteAverage", "voteCount", "popularity"]
 )
 
-# Exclure les valeurs invalides et les films avec peu de votes
+
 df_corr = df_corr[
     (df_corr["voteCount"] >= MIN_VOTES_CORRELATION)
     & (df_corr["voteAverage"].between(0, 10))
@@ -175,7 +174,6 @@ df_corr = df_corr[
 ].copy()
 
 
-# Calculer la correlation avec NumPy
 def calculer_pearson(x, y):
     if len(x) < 2:
         return None
@@ -186,7 +184,6 @@ def calculer_pearson(x, y):
     if ecart_type_x == 0 or ecart_type_y == 0:
         return None
 
-    # Formule de la correlation vue dans le cours
     covariance = np.mean(
         (x - np.mean(x)) * (y - np.mean(y))
     )
@@ -196,7 +193,7 @@ def calculer_pearson(x, y):
     return round(float(correlation), 4)
 
 
-# Calculer et enregistrer les resultats Gold
+
 def enregistrer_correlation(groupe, genre=None):
 
 
@@ -278,3 +275,142 @@ for genre, groupe in df_corr_genres.groupby("genres"):
 
 print("Statistiques Q4 enregistrees dans Gold.")
 
+MIN_VOTES_KPIS = 100
+MIN_RATING_KPIS = 7
+
+
+total_movies = len(df)
+
+
+df_kpis = df[
+    ["language", "voteAverage", "voteCount"]
+].copy()
+
+
+for colonne in ["voteAverage", "voteCount"]:
+    df_kpis[colonne] = pd.to_numeric(
+        df_kpis[colonne], errors="coerce"
+    )
+
+df_kpis = df_kpis.dropna(
+    subset=["voteAverage", "voteCount"]
+)
+
+
+films_notes = df_kpis[
+    (df_kpis["voteCount"] >= MIN_VOTES_KPIS)
+    & (df_kpis["voteAverage"].between(0, 10))
+    & np.isfinite(df_kpis["voteAverage"])
+]
+
+rated_movies = len(films_notes)
+
+
+if rated_movies > 0:
+    average_rating = round(
+        float(np.mean(films_notes["voteAverage"].to_numpy())),
+        2
+    )
+else:
+    average_rating = None
+
+
+if not distribution_genres.empty:
+    top_genre = str(distribution_genres.idxmax())
+else:
+    top_genre = None
+
+
+# Comparaison equilibree : d'abord les 10 langues avec le plus
+# de films admissibles, puis classement selon la proportion bien notee.
+# Chaque film admissible a au moins 100 votes.
+total_par_langue = films_notes["language"].value_counts()
+
+films_bien_notes_kpis = films_notes[
+    films_notes["voteAverage"] >= MIN_RATING_KPIS
+]
+
+bien_notes_par_langue = (
+    films_bien_notes_kpis["language"].value_counts()
+)
+
+if not total_par_langue.empty:
+    classement = pd.DataFrame({
+        "eligibleCount": total_par_langue,
+        "highlyRatedCount": bien_notes_par_langue.reindex(
+            total_par_langue.index, fill_value=0
+        )
+    })
+
+    classement["highlyRatedShare"] = (
+        classement["highlyRatedCount"]
+        / classement["eligibleCount"]
+    )
+
+    # Retenir les 10 langues les plus representees dans les films admissibles.
+    classement = classement.sort_values(
+        "eligibleCount", ascending=False
+    ).head(10)
+
+    # Parmi celles-ci, comparer les proportions de films bien notes.
+    classement = classement.sort_values(
+        ["highlyRatedShare", "eligibleCount"],
+        ascending=[False, False]
+    )
+
+    print("Classement equilibre des langues :")
+    print(classement)
+
+    top_rated_language = str(classement.index[0])
+else:
+    top_rated_language = None
+
+
+derniere_liste = daily_lists_silver.find_one(
+    {"list": "now_playing"},
+    sort=[("date", -1)]
+)
+
+if derniere_liste:
+    date_liste = derniere_liste["date"]
+    now_playing_count = daily_lists_silver.count_documents({
+        "list": "now_playing",
+        "date": date_liste
+    })
+else:
+    date_liste = None
+    now_playing_count = None
+
+
+document_kpis = {
+    "totalMovies": int(total_movies),
+    "ratedMovies": int(rated_movies),
+    "averageRating": average_rating,
+    "mostRepresentedGenre": top_genre,
+    "topRatedLanguage": top_rated_language,
+    "topGenre": top_genre,
+    "nowPlayingCount": now_playing_count,
+    "nowPlayingDate": date_liste,
+    "parameters": {
+        "minVotes": MIN_VOTES_KPIS,
+        "minRating": MIN_RATING_KPIS,
+        "topLanguageSelection": "highestShareAmongTop10EligibleLanguages"
+    },
+    "updatedAt": datetime.now(timezone.utc)
+}
+
+gold_kpis.update_one(
+    {},
+    {"$set": document_kpis},
+    upsert=True
+)
+
+print("KPIs utilisateur :")
+print("Nombre total de films :", total_movies)
+print("Films admissibles :", rated_movies)
+print("Note moyenne :", average_rating)
+print("Genre le plus represente :", top_genre)
+print("Langue la mieux notee :", top_rated_language)
+print("Films a l'affiche :", now_playing_count)
+
+print("Statistiques KPI enregistrees dans Gold.")
