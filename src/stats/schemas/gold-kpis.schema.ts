@@ -17,6 +17,24 @@ export class GoldKpis {
 
   @Prop({ type: Date, default: Date.now })
   updatedAt: Date;
+
+  @Prop({ type: Number, default: 0 })
+ratedMovies: number;
+
+  @Prop({ type: String, default: null })
+  mostRepresentedGenre: string | null;
+
+  @Prop({ type: String, default: null })
+  topRatedLanguage: string | null;
+
+  @Prop({ type: String, default: null })
+  nowPlayingDate: string | null;
+
+  @Prop({ type: Object })
+  parameters?: {
+    minVotes: number;
+    minRating: number;
+  };
 }
 
 export type GoldKpisDocument = HydratedDocument<GoldKpis>;
