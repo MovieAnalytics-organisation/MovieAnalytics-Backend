@@ -1,6 +1,7 @@
 import os
 import pandas as pd
 from pymongo import MongoClient
+from datetime import datetime, timezone
 
 mongo_uri = os.getenv("MONGODB_URI")
 
@@ -80,3 +81,61 @@ for langue, total in total_langues.items():
     )
 
 print("Nombre de langues dans Gold :", gold_languages.count_documents({}))
+
+
+MIN_VOTES = 100
+
+
+df_notes = df[
+    ["genres", "voteAverage", "voteCount", "popularity"]
+].copy()
+
+
+for colonne in ["voteAverage", "voteCount", "popularity"]:
+    df_notes[colonne] = pd.to_numeric(
+        df_notes[colonne], errors="coerce"
+    )
+
+df_notes = df_notes.dropna(
+    subset=["voteAverage", "voteCount"]
+)
+df_notes = df_notes[df_notes["voteCount"] >= MIN_VOTES]
+
+df_notes = df_notes.explode("genres")
+df_notes = df_notes.dropna(subset=["genres"])
+
+
+notes_par_genre = df_notes.groupby("genres").agg(
+    averageRating=("voteAverage", "mean"),
+    medianRating=("voteAverage", "median"),
+    ratedMovieCount=("voteAverage", "size"),
+    totalVotes=("voteCount", "sum"),
+    averagePopularity=("popularity", "mean")
+)
+
+print("Notes moyennes par genre :")
+print(notes_par_genre)
+
+
+for genre, stats in notes_par_genre.iterrows():
+    document = {
+        "averageRating": round(float(stats["averageRating"]), 2),
+        "medianRating": round(float(stats["medianRating"]), 2),
+        "ratedMovieCount": int(stats["ratedMovieCount"]),
+        "totalVotes": int(stats["totalVotes"]),
+        "averagePopularity": (
+            round(float(stats["averagePopularity"]), 2)
+            if pd.notna(stats["averagePopularity"])
+            else None
+        ),
+        "minVotes": MIN_VOTES,
+        "updatedAt": datetime.now(timezone.utc)
+    }
+
+    gold_genres.update_one(
+        {"genre": genre},
+        {"$set": document},
+        upsert=True
+    )
+
+print("Statistiques Q3 enregistrees dans Gold.")
