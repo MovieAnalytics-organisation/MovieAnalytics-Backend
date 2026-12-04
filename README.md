@@ -149,8 +149,8 @@ bookmymovie/
 │   ├── users/                    # comptes utilisateurs
 │   ├── watchlist/                # « Ma liste »
 │   ├── pipeline/                 # exécution du Python, suivi pipeline_runs
-│   ├── auth/                     # à venir : inscription, connexion, JWT, guards de rôles
-│   └── admin/                    # route de lancement manuel protégée par clé
+│   ├── auth/                     # connexion, JWT et guards (JWT global, rôles) ; l'inscription passe par users/
+│   └── admin/                    # à venir : routes réservées à l'administrateur
 ├── test/                         # tests e2e (Jest + Supertest)
 ├── package.json
 ├── Dockerfile                    # image Node + Python
@@ -434,44 +434,48 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
-| POST | `/auth/register` | public | Créer un compte |
-| POST | `/auth/login` | public | Obtenir un jeton JWT |
-| GET | `/movies` | user | Catalogue paginé, filtré et trié |
-| GET | `/movies/search?q=` | user | Recherche par titre |
-| GET | `/movies/:id` | user | Détail d'un film |
-| GET | `/movies/:id/recommendations` | user | Recommandations de notre modèle |
+| POST | `/users` | public | Créer un compte (rôle `user` imposé) |
+| POST | `/auth/tokens` | public | Se connecter : obtenir un jeton JWT |
+| GET | `/users/me` | user | Profil de l'utilisateur connecté |
+| GET | `/movies` | public | Catalogue paginé, filtré et trié, avec recherche (q) |
+| GET | `/movies/:tmdbId` | public | Détail d'un film |
+| GET | `/movies/:tmdbId/recommendations` | user | Recommandations de notre modèle |
 | POST | `/movies` | admin | Ajouter un film |
-| PATCH | `/movies/:id` | admin | Modifier un film |
-| DELETE | `/movies/:id` | admin | Supprimer un film |
+| PATCH | `/movies/:tmdbId` | admin | Modifier un film |
+| DELETE | `/movies/:tmdbId` | admin | Supprimer un film |
 | GET | `/lists/now-playing` | user | Films à l'affiche au Canada |
 | GET | `/lists/upcoming` | user | Films à venir |
 | GET | `/lists/trending` | user | Tendances du jour |
-| GET | `/stats/kpis` | user | Indicateurs |
-| GET | `/stats/genres` | user | Notes par genre |
-| GET | `/stats/roi` | user | Rentabilité |
-| GET | `/stats/decades` | user | Évolution par décennie |
+| GET | `/stats/kpis` | public | Indicateurs |
+| GET | `/stats/genres` | public | Notes par genre |
+| GET | `/stats/roi` | public | Rentabilité |
+| GET | `/stats/decades` | public | Évolution par décennie |
 | GET | `/me/watchlist` | user | Voir « Ma liste » |
 | POST | `/me/watchlist/:movieId` | user | Ajouter un film |
 | DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
 | POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement |
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
+| GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
+> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`, `POST /admin/pipeline/run`.
+> Les routes admin (`POST`, `PATCH`, `DELETE /movies` et `/admin/*`) seront réservées au rôle `admin` : le guard JWT global les protège déjà par défaut.
+
+### Authentification dans Swagger
+Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
+
 ### Paramètres de `GET /movies`
-`genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 50).
+`page` (défaut 1), `limit` (défaut 20, max 100), `q` (recherche dans le titre), `genre`, `language` (code ISO 639-1), `year`, `minRating` (0 à 10), `minVotes`, `sort` (`popularity`, `voteAverage`, `voteCount`, `releaseDate`, préfixe `-` pour décroissant ; défaut `-popularity`).
 
 ### Exemple
+Toutes les listes paginées (`/movies`, `/admin/pipeline/runs`) renvoient `{ data, meta: { page, limit, total, totalPages } }`.
 ```http
-GET /api/v1/movies?genre=Drama&minRating=7&sort=rating&order=desc&page=1&limit=20
-Authorization: Bearer <jeton>
+GET /api/v1/movies?genre=Action&minRating=7&sort=-voteAverage&page=1&limit=20
 ```
 ```json
 {
-  "data": [ { "id": 278, "title": "...", "year": 1994, "voteAverage": 8.7 } ],
-  "page": 1,
-  "limit": 20,
-  "total": 4821,
-  "updatedAt": "2026-11-20T03:12:00Z"
+  "data": [ { "tmdbId": 1726, "title": "Iron Man", "year": 2008, "voteAverage": 7.669 } ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1, "updatedAt": "2026-12-01T19:00:00.000Z" }
 }
 ```
 
@@ -495,7 +499,7 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
   "status": 400,
   "detail": "Les données envoyées sont invalides.",
   "instance": "/api/v1/movies",
-  "errors": ["minRating must be a number"]
+  "errors": ["Le paramètre minRating doit être un nombre."]
 }
 ```
 
@@ -503,13 +507,14 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 
 ## 12. Sécurité
 
-- **Authentification JWT** sur toutes les routes qui modifient la base.
-- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard.
-- **Mots de passe** hachés avec bcrypt.
+- **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`). Une route oubliée est donc protégée (401 sans jeton valide).
+- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle relu en base à chaque requête (jamais une valeur envoyée par le client) : un compte supprimé est refusé (401) et un changement de rôle s'applique tout de suite, sans attendre l'expiration du jeton. Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
+- **Mots de passe** hachés avec bcrypt, limités à 72 octets (au-delà, bcrypt ignorerait la fin du mot de passe).
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
-- **Limitation de débit** : `@nestjs/throttler`, plus stricte sur `/auth/login`.
-- **En-têtes de sécurité** : `helmet` ; **CORS** limité au domaine du client.
+- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par heure ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. `trust proxy` vaut `TRUST_PROXY_HOPS` : avec `1`, l'adresse IP réelle est lue dans `X-Forwarded-For` (hébergement derrière un proxy) ; avec `0` (par défaut), cet en-tête est ignoré, pour qu'un client ne puisse pas changer d'adresse IP en le falsifiant.
+- **En-têtes de sécurité** : `helmet` avec ses réglages par défaut (retire `X-Powered-By`, ajoute `X-Content-Type-Options`, `Strict-Transport-Security`, `Content-Security-Policy`, etc.). Swagger UI (`/docs`) fonctionne avec ces réglages.
+- **CORS** : liste blanche stricte définie par `CLIENT_URL` (une ou plusieurs origines séparées par des virgules, correspondance exacte, jamais de `*`). Méthodes `GET`, `POST`, `PATCH`, `DELETE` et `OPTIONS` ; en-têtes autorisés `Authorization` et `Content-Type` ; `credentials` désactivé (le jeton passe par l'en-tête, pas par un cookie) ; en-têtes exposés `Location` et `Retry-After`. Une origine absente de la liste ne reçoit aucun `Access-Control-Allow-Origin`.
 - **MongoDB Atlas** : utilisateur dédié aux droits limités, liste d'adresses IP autorisées.
 - **HTTPS** obligatoire en production.
 - **Secrets** (jeton TMDB, `JWT_SECRET`, URI MongoDB) uniquement dans les variables d'environnement, jamais dans Git ni dans le client.
@@ -547,20 +552,17 @@ Utilisées aujourd'hui et présentes dans `.env.example` (validées au démarrag
 NODE_ENV=development
 PORT=3000
 MONGODB_URI=
+JWT_SECRET=
+JWT_EXPIRES_IN=1h
+CLIENT_URL=http://localhost:5173
+TRUST_PROXY_HOPS=0
 ```
-`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`).
+`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
 Le module d'orchestration utilise également, depuis le fichier `.env` local, `PYTHON_BIN`, `PIPELINE_SCRIPT`, `PIPELINE_TIMEOUT_MS`, `PIPELINE_CRON_ENABLED` et `ADMIN_PIPELINE_KEY` (voir la section 10). Ces paramètres ne sont pas nécessairement ajoutés à `.env.example` et ne sont pas validés par le schéma Joi actuel. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée par ce planificateur, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`.
 
 Variables prévues pour les autres fonctionnalités du projet, à intégrer progressivement :
 ```env
-# Général
-CLIENT_URL=http://localhost:5173
-
-# Sécurité JWT (future intégration)
-JWT_SECRET=
-JWT_EXPIRES_IN=1h
-
 # TMDB
 TMDB_READ_TOKEN=
 TMDB_REGION=CA
@@ -617,6 +619,8 @@ python3 pipeline/test_run.py
 | Routes | Postman | `docs/postman/BookMyMovie.postman_collection.json` |
 
 Scénarios de sécurité testés : route admin sans jeton (401), avec un jeton user (403), entrée invalide (400), tentative d'injection NoSQL (400), trop de requêtes (429).
+
+Les tests de sécurité (`test/security/`) n'ont besoin ni de MongoDB ni du fichier `.env` : `npm run test:e2e -- security`.
 
 ---
 

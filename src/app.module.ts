@@ -1,13 +1,23 @@
 
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ScheduleModule } from '@nestjs/schedule';
-import Joi from 'joi';
 
 import { AdminModule } from './admin/admin.module';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import Joi from 'joi';
+import { AuthModule } from './auth/auth.module';
 import { CollectModule } from './collect/collect.module';
 import databaseConfig from './config/database.config';
+import {
+  DEFAULT_CLIENT_URL,
+  GLOBAL_THROTTLE,
+  isValidClientOrigin,
+  parseClientOrigins,
+  THROTTLE_ERROR_MESSAGE,
+} from './config/security.config';
 import { HealthModule } from './health/health.module';
 import { ListsModule } from './lists/lists.module';
 import { MoviesModule } from './movies/movies.module';
@@ -32,6 +42,36 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         MONGODB_URI: Joi.string()
           .uri({ scheme: ['mongodb', 'mongodb+srv'] })
           .required(),
+        JWT_SECRET: Joi.string().min(32).required(),
+        JWT_EXPIRES_IN: Joi.string()
+          .pattern(/^[1-9]\d*[smhd]$/)
+          .default('1h'),
+        CLIENT_URL: Joi.string()
+          .custom((value: string, helpers) => {
+            const origins = parseClientOrigins(value);
+
+            if (origins.length === 0 || !origins.every(isValidClientOrigin)) {
+              return helpers.message({
+                custom:
+                  'CLIENT_URL doit contenir une ou plusieurs origines http ou https séparées par des virgules, sans chemin ni barre oblique finale',
+              });
+            }
+
+            return value;
+          })
+          .when('NODE_ENV', {
+            is: 'production',
+            then: Joi.required(),
+            otherwise: Joi.optional().default(DEFAULT_CLIENT_URL),
+          }),
+        TRUST_PROXY_HOPS: Joi.number()
+          .integer()
+          .min(0)
+          .when('NODE_ENV', {
+            is: 'production',
+            then: Joi.required(),
+            otherwise: Joi.optional().default(0),
+          }),
       }),
       validationOptions: {
         libraryOptions: {
@@ -42,6 +82,10 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     }),
 
     // Connexion à MongoDB
+    ThrottlerModule.forRoot({
+      throttlers: [GLOBAL_THROTTLE],
+      errorMessage: THROTTLE_ERROR_MESSAGE,
+    }),
     MongooseModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -63,7 +107,9 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     ListsModule,
     StatsModule,
     UsersModule,
+    AuthModule,
     WatchlistModule,
   ],
+  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

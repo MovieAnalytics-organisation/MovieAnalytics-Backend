@@ -12,6 +12,8 @@ import {
   GoldTrending,
   GoldTrendingSchema,
 } from './schemas/gold-trending.schema';
+import { StatsController } from './stats.controller';
+import { StatsService } from './stats.service';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import {
       { name: GoldTrending.name, schema: GoldTrendingSchema },
     ]),
   ],
+  controllers: [StatsController],
+  providers: [StatsService],
   exports: [MongooseModule],
 })
 export class StatsModule {}

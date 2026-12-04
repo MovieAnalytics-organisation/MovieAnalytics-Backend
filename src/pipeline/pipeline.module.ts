@@ -5,11 +5,9 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { PipelineService } from './pipeline.service';
 import { PythonExecutionService } from './python-execution.service';
 import { PipelineScheduler } from './pipeline.scheduler';
-
-import {
-  PipelineRun,
-  PipelineRunSchema,
-} from './schemas/pipeline-run.schema';
+import { PipelineRun, PipelineRunSchema } from './schemas/pipeline-run.schema';
+import { PipelineController } from './pipeline.controller';
+import { PipelineService } from './pipeline.service';
 
 @Module({
   imports: [
@@ -35,5 +33,8 @@ import {
     PythonExecutionService,
     PipelineService,
   ],
+  
+  controllers: [PipelineController]
+  
 })
 export class PipelineModule {}
