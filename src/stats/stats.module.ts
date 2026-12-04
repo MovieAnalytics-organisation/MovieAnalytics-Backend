@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { GoldDecade, GoldDecadeSchema } from './schemas/gold-decade.schema';
 import { GoldGenre, GoldGenreSchema } from './schemas/gold-genre.schema';
 import { GoldKpis, GoldKpisSchema } from './schemas/gold-kpis.schema';
+import { GoldLanguage, GoldLanguageSchema } from './schemas/gold-language.schema';
 import {
   GoldNowPlaying,
   GoldNowPlayingSchema,
@@ -18,6 +19,7 @@ import {
     MongooseModule.forFeature([
       { name: GoldKpis.name, schema: GoldKpisSchema },
       { name: GoldGenre.name, schema: GoldGenreSchema },
+      { name: GoldLanguage.name, schema: GoldLanguageSchema },
       { name: GoldRoi.name, schema: GoldRoiSchema },
       { name: GoldDecade.name, schema: GoldDecadeSchema },
       { name: GoldNowPlaying.name, schema: GoldNowPlayingSchema },

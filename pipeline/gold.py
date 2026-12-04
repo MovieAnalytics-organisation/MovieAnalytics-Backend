@@ -9,7 +9,7 @@ db = client["bookmymovie"]
 
 silver = db["movies_silver"]
 gold_genres = db["gold_genres"]
-
+gold_languages = db["gold_languages"]
 
 films = list(silver.find())
 
@@ -42,3 +42,41 @@ for genre, nombre in distribution_genres.items():
     )
 
 print("Nombre de genres dans Gold :", gold_genres.count_documents({}))
+
+films_bien_notes = df[df["voteAverage"] >= 7]
+
+films_bien_notes = films_bien_notes[films_bien_notes["voteCount"] >= 50]
+
+print("Nombre de films bien notes :", len(films_bien_notes))
+
+distribution_langues = films_bien_notes["language"].value_counts()
+
+print(distribution_langues)
+
+total_langues = df["language"].value_counts()
+
+print(total_langues)
+
+
+for langue, total in total_langues.items():
+    if langue in distribution_langues:
+        nombre = distribution_langues[langue]
+    else:
+        nombre = 0
+
+    pourcentage = (int(nombre) / int(total)) * 100
+
+    document = {
+        "language": langue,
+        "movieCount": int(total),
+        "wellRatedCount": int(nombre),
+        "percentage": pourcentage
+    }
+
+    gold_languages.update_one(
+        {"language": langue},
+        {"$set": document},
+        upsert=True
+    )
+
+print("Nombre de langues dans Gold :", gold_languages.count_documents({}))
