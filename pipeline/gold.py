@@ -1,5 +1,6 @@
 import os
 import pandas as pd
+import numpy as np
 from pymongo import MongoClient
 from datetime import datetime, timezone
 
@@ -11,6 +12,7 @@ db = client["bookmymovie"]
 silver = db["movies_silver"]
 gold_genres = db["gold_genres"]
 gold_languages = db["gold_languages"]
+gold_popularity_rating = db["gold_popularity_rating"]
 
 films = list(silver.find())
 
@@ -139,3 +141,140 @@ for genre, stats in notes_par_genre.iterrows():
     )
 
 print("Statistiques Q3 enregistrees dans Gold.")
+
+
+# ==========================================
+# ISSUE 33 - GOLD Q4 : POPULARITE ET NOTES
+# ==========================================
+
+MIN_VOTES_CORRELATION = 100
+MAX_SAMPLE_SIZE = 2000
+
+# Recuperer les donnees necessaires
+df_corr = df[
+    ["_id", "title", "genres", "voteAverage", "voteCount", "popularity"]
+].copy()
+
+# Nettoyer les valeurs numeriques
+for colonne in ["voteAverage", "voteCount", "popularity"]:
+    df_corr[colonne] = pd.to_numeric(
+        df_corr[colonne], errors="coerce"
+    )
+
+df_corr = df_corr.dropna(
+    subset=["voteAverage", "voteCount", "popularity"]
+)
+
+# Exclure les valeurs invalides et les films avec peu de votes
+df_corr = df_corr[
+    (df_corr["voteCount"] >= MIN_VOTES_CORRELATION)
+    & (df_corr["voteAverage"].between(0, 10))
+    & (df_corr["popularity"] >= 0)
+    & np.isfinite(df_corr["voteAverage"])
+    & np.isfinite(df_corr["popularity"])
+].copy()
+
+
+# Calculer la correlation avec NumPy
+def calculer_pearson(x, y):
+    if len(x) < 2:
+        return None
+
+    ecart_type_x = np.std(x)
+    ecart_type_y = np.std(y)
+
+    if ecart_type_x == 0 or ecart_type_y == 0:
+        return None
+
+    # Formule de la correlation vue dans le cours
+    covariance = np.mean(
+        (x - np.mean(x)) * (y - np.mean(y))
+    )
+
+    correlation = covariance / (ecart_type_x * ecart_type_y)
+
+    return round(float(correlation), 4)
+
+
+# Calculer et enregistrer les resultats Gold
+def enregistrer_correlation(groupe, genre=None):
+
+
+    popularite = groupe["popularity"].to_numpy(dtype=float)
+    notes = groupe["voteAverage"].to_numpy(dtype=float)
+
+
+    pearson = calculer_pearson(popularite, notes)
+
+
+    rangs_popularite = groupe["popularity"].rank().to_numpy()
+    rangs_notes = groupe["voteAverage"].rank().to_numpy()
+
+    spearman = calculer_pearson(
+        rangs_popularite, rangs_notes
+    )
+
+
+    echantillon = groupe.sample(
+        n=min(MAX_SAMPLE_SIZE, len(groupe)),
+        random_state=42
+    )
+
+    points = []
+
+    for _, film in echantillon.iterrows():
+        points.append({
+            "tmdbId": int(film["_id"]),
+            "title": str(film["title"]),
+            "popularity": float(film["popularity"]),
+            "voteAverage": float(film["voteAverage"])
+        })
+
+
+    document = {
+        "genre": genre,
+        "minVotes": MIN_VOTES_CORRELATION,
+        "maxSampleSize": MAX_SAMPLE_SIZE,
+        "correlation": {
+            "pearson": pearson,
+            "spearman": spearman,
+            "n": int(len(groupe))
+        },
+        "data": points,
+        "updatedAt": datetime.now(timezone.utc)
+    }
+
+
+    gold_popularity_rating.update_one(
+        {
+            "genre": genre,
+            "minVotes": MIN_VOTES_CORRELATION
+        },
+        {"$set": document},
+        upsert=True
+    )
+
+    print(
+        "Genre :", genre if genre else "Tous",
+        "| Films :", len(groupe),
+        "| Pearson :", pearson,
+        "| Spearman :", spearman
+    )
+
+
+
+enregistrer_correlation(df_corr)
+
+
+df_corr["genres"] = df_corr["genres"].apply(
+    lambda genres: genres if isinstance(genres, list) else []
+)
+
+df_corr_genres = df_corr.explode("genres")
+df_corr_genres = df_corr_genres.dropna(subset=["genres"])
+
+for genre, groupe in df_corr_genres.groupby("genres"):
+    enregistrer_correlation(groupe, genre)
+
+print("Statistiques Q4 enregistrees dans Gold.")
+
