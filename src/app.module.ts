@@ -1,7 +1,11 @@
+
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ScheduleModule } from '@nestjs/schedule';
+
+import { AdminModule } from './admin/admin.module';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import Joi from 'joi';
 import { AuthModule } from './auth/auth.module';
@@ -24,6 +28,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
   imports: [
+    // Configuration des variables d'environnement
     ConfigModule.forRoot({
       isGlobal: true,
       load: [databaseConfig],
@@ -31,7 +36,9 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         NODE_ENV: Joi.string()
           .valid('development', 'test', 'production')
           .default('development'),
+
         PORT: Joi.number().port().default(3000),
+
         MONGODB_URI: Joi.string()
           .uri({ scheme: ['mongodb', 'mongodb+srv'] })
           .required(),
@@ -73,6 +80,8 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         },
       },
     }),
+
+    // Connexion à MongoDB
     ThrottlerModule.forRoot({
       throttlers: [GLOBAL_THROTTLE],
       errorMessage: THROTTLE_ERROR_MESSAGE,
@@ -81,12 +90,19 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('database.uri'),
-        autoIndex: configService.get<string>('NODE_ENV') !== 'production',
+        autoIndex:
+          configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
+
+    // Activer les tâches automatiques
+    ScheduleModule.forRoot(),
+
+    // Modules de l'application
     HealthModule,
     MoviesModule,
     PipelineModule,
+    AdminModule,
     CollectModule,
     ListsModule,
     StatsModule,

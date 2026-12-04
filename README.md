@@ -256,7 +256,7 @@ bookmymovie/
 |---|---|
 | `users` | `email`, `passwordHash` (bcrypt, jamais renvoyé), `role` (`user` / `admin`), `createdAt` |
 | `watchlists` | `userId` (référence), `movieIds` (liste d'ID de films), `updatedAt` |
-| `pipeline_runs` | `startedAt`, `endedAt`, `trigger` (`cron` / `manual`), `status` (`running` / `success` / `failed`), `counts` (`fetched`, `inserted`, `updated`, `rejected`), `errorMessages` |
+| `pipeline_runs` | `type`, `startedAt`, `endedAt`, `durationMs`, `exitCode`, `trigger` (`scheduled` / `manual`), `status` (`running` / `succeeded` / `failed`), `counts` (`fetched`, `inserted`, `updated`, `rejected`) ou `null`, `errorMessages` |
 
 ### Documents imbriqués ou références
 
@@ -309,13 +309,13 @@ La connexion est configurée dans `src/app.module.ts` (`MongooseModule.forRootAs
 Agrégations pandas et NumPy (moyennes, médianes, comptages, rentabilité, corrélations), écrites dans les collections `gold_*`. Le client ne reçoit que ces résultats agrégés.
 
 ### Exécution
-NestJS lance `pipeline/run.py` avec `child_process`. Le script :
-1. lit Bronze ;
-2. écrit Silver ;
-3. calcule Gold et les recommandations ;
-4. renvoie un résumé JSON (compteurs, durée, erreurs), enregistré dans `pipeline_runs`.
+NestJS lance le script défini par `PIPELINE_SCRIPT` au moyen de `child_process` (`PythonExecutionService`). Le service récupère le code de sortie et les messages de Python ; `PipelineService` enregistre les dates, la durée et le statut dans `pipeline_runs`.
 
-En cas d'erreur, le statut passe à `failed` avec le message, sans arrêter l'API.
+Le futur script principal `pipeline/run.py` devra enchaîner les traitements Bronze → Silver → Gold et les recommandations. À ce stade, `pipeline/test_run.py` permet de vérifier l'orchestration **sans effectuer de collecte TMDB réelle**.
+
+Pour transmettre les volumes réellement calculés, Python doit écrire une ligne `PIPELINE_COUNTS=` suivie d'un objet JSON, selon le format indiqué dans la section 10. Si cette ligne n'est pas disponible ou est invalide, `counts` vaut `null` ; aucun volume n'est inventé.
+
+En cas d'échec, le statut passe à `failed` et un message court est journalisé, sans arrêter l'API.
 
 ---
 
@@ -359,11 +359,64 @@ L'exploration détaillée est dans `notebooks/eda.ipynb`. Le service ne dépend 
 
 | Élément | Valeur |
 |---|---|
-| Mode | **Périodique** (tâche cron NestJS, `@nestjs/schedule`) |
-| Fréquence | Chaque nuit à 3 h (heure de Montréal) |
-| Étapes | 1. `/movie/changes` → mise à jour de Bronze<br>2. `now_playing`, `upcoming`, `trending` → captures du jour<br>3. Pipeline Python → Silver, Gold, recommandations<br>4. Enregistrement dans `pipeline_runs` |
-| Lancement manuel | `POST /api/v1/admin/pipeline/run` (bouton du tableau admin) |
-| En cas d'échec | Statut `failed`, message affiché dans le tableau admin, nouvelle tentative la nuit suivante |
+| Technologie | Tâche périodique NestJS avec `@nestjs/schedule` |
+| Fréquence | Chaque jour à **3 h**, fuseau `America/Toronto` (heure de Montréal) |
+| Expression cron | `0 0 3 * * *` (secondes, minutes, heures, jour, mois, jour de la semaine) |
+| Activation | `PIPELINE_CRON_ENABLED=true` |
+| Désactivation | `PIPELINE_CRON_ENABLED=false` (valeur recommandée en développement) |
+| Lancement manuel | `POST /api/v1/admin/pipeline/run` |
+| Protection actuelle | Clé secrète `ADMIN_PIPELINE_KEY` envoyée dans l'en-tête `x-admin-pipeline-key` ; une authentification JWT avec rôle administrateur reste à intégrer |
+| Suivi | Collection MongoDB `pipeline_runs` |
+| Concurrence | Une seule exécution à la fois **par processus NestJS** ; une nouvelle demande manuelle reçoit HTTP `409 Conflict` |
+| Échec | Statut `failed`, journalisation côté serveur et message d'erreur court ; le serveur continue à fonctionner |
+
+### Suivi des exécutions dans `pipeline_runs`
+
+Chaque lancement crée un document avec les champs suivants :
+
+- `type` : type de traitement (`full` dans l'implémentation actuelle).
+- `trigger` : `scheduled` (cron) ou `manual` (route HTTP).
+- `status` : `running` au démarrage, puis `succeeded` ou `failed`.
+- `startedAt` et `endedAt` : dates de début et de fin.
+- `durationMs` : durée calculée par NestJS, en millisecondes.
+- `exitCode` : code de sortie du processus Python (`0` indique une fin normale).
+- `counts` : volumes retournés par Python, ou `null` si aucun compteur valide n'est communiqué.
+- `errorMessages` : messages d'erreur courts.
+
+Les documents créés avant l'harmonisation peuvent encore contenir `trigger: "cron"` ou `status: "success"` ; ces anciens documents ne sont pas modifiés automatiquement.
+
+### Transmission des volumes depuis Python
+
+Le script Python doit écrire sur sa sortie standard une ligne qui commence exactement par `PIPELINE_COUNTS=`, suivie d'un objet JSON :
+
+```text
+PIPELINE_COUNTS={"fetched":150,"inserted":100,"updated":40,"rejected":10}
+```
+
+**Ces nombres illustrent seulement le format attendu**, ils ne représentent pas une collecte réelle.
+
+| Compteur | Signification |
+|---|---|
+| `fetched` | Éléments récupérés |
+| `inserted` | Éléments insérés |
+| `updated` | Éléments mis à jour |
+| `rejected` | Éléments rejetés |
+
+NestJS vérifie que les quatre valeurs sont des entiers positifs ou nuls avant de les enregistrer dans `counts`. Si la ligne est absente ou incorrecte, `counts` est `null`. Le script de test `pipeline/test_run.py` peut transmettre quatre zéros, car il ne collecte aucun film. **Les volumes réels de TMDB dépendront de l'intégration du véritable script Python**, qui devra calculer ces compteurs.
+
+### Configuration du pipeline
+
+Variables lues dans le fichier `.env` :
+
+```env
+PYTHON_BIN=python3
+PIPELINE_SCRIPT=pipeline/test_run.py
+PIPELINE_TIMEOUT_MS=7200000
+PIPELINE_CRON_ENABLED=false
+# ADMIN_PIPELINE_KEY : générer une clé aléatoire secrète d'au moins 32 caractères
+```
+
+La clé administrateur et la connexion MongoDB doivent rester dans le `.env` local ou les secrets de l'hébergeur, jamais dans Git. Le script `pipeline/test_run.py` sert uniquement à valider l'orchestration ; ne pas activer le cron sur le vrai traitement tant que `pipeline/run.py` n'est pas prêt.
 
 ### Import initial (une seule fois)
 ```bash
@@ -506,16 +559,16 @@ TRUST_PROXY_HOPS=0
 ```
 `MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
-Prévues, pas encore utilisées par le code ni présentes dans `.env.example` :
+Le module d'orchestration utilise également, depuis le fichier `.env` local, `PYTHON_BIN`, `PIPELINE_SCRIPT`, `PIPELINE_TIMEOUT_MS`, `PIPELINE_CRON_ENABLED` et `ADMIN_PIPELINE_KEY` (voir la section 10). Ces paramètres ne sont pas nécessairement ajoutés à `.env.example` et ne sont pas validés par le schéma Joi actuel. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée par ce planificateur, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`.
+
+Variables prévues pour les autres fonctionnalités du projet, à intégrer progressivement :
 ```env
 # TMDB
 TMDB_READ_TOKEN=
 TMDB_REGION=CA
 TMDB_LANGUAGE=fr-CA
 
-# Collecte et pipeline
-CRON_SCHEDULE=0 3 * * *
-PYTHON_PATH=python3
+# Import initial
 IMPORT_TARGET=150000
 ```
 
@@ -541,8 +594,10 @@ npm run start:dev
 # Client (http://localhost:5173)
 cd client && npm run dev
 
-# Pipeline à la main
-cd pipeline && python run.py
+# Vérification du script de test Python (sans collecte réelle)
+python3 pipeline/test_run.py
+
+# Le futur pipeline complet utilisera pipeline/run.py lorsqu'il sera intégré
 ```
 
 ### Environnements
