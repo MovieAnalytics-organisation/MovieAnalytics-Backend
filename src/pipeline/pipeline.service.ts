@@ -2,14 +2,18 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
-  InternalServerErrorException,
   Logger,
   NotFoundException,
+  OnApplicationBootstrap,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { PipelineRunStartedDto } from './dto/pipeline-run-started.dto';
 import { QueryPipelineRunsDto } from './dto/query-pipeline-runs.dto';
-import { PythonExecutionService } from './python-execution.service';
+import {
+  PythonExecutionService,
+  ResultatPython,
+} from './python-execution.service';
 import {
   PipelineRun,
   PipelineRunCounts,
@@ -19,17 +23,59 @@ import {
 
 const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
 
+export const PIPELINE_ALREADY_RUNNING_MESSAGE =
+  'Une exécution du pipeline est déjà en cours.';
+export const INTERRUPTED_RUN_MESSAGE =
+  'Interrompue par un redémarrage du serveur.';
+export const TIMEOUT_MESSAGE =
+  'Le pipeline a dépassé le temps maximal et a été arrêté.';
+export const START_FAILURE_MESSAGE = "Le script Python n'a pas pu être lancé.";
+export const UNEXPECTED_FAILURE_MESSAGE =
+  'Erreur inattendue pendant le pipeline.';
+
+export interface StartedPipelineRun {
+  run: PipelineRunDocument;
+  completion: Promise<PipelineRunDocument>;
+}
+
 @Injectable()
-export class PipelineService {
+export class PipelineService implements OnApplicationBootstrap {
   private readonly logger = new Logger(PipelineService.name);
 
-  private enCours = false;
+  private isRunning = false;
 
   constructor(
     @InjectModel(PipelineRun.name)
     private readonly pipelineRunModel: Model<PipelineRun>,
     private readonly pythonExecutionService: PythonExecutionService,
   ) {}
+
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      const interruptedRuns = await this.pipelineRunModel
+        .find({ status: 'running' })
+        .exec();
+
+      for (const run of interruptedRuns) {
+        run.status = 'failed';
+        run.endedAt = new Date();
+        run.durationMs = run.endedAt.getTime() - run.startedAt.getTime();
+        run.errorMessages = [INTERRUPTED_RUN_MESSAGE];
+        await run.save();
+      }
+
+      if (interruptedRuns.length > 0) {
+        this.logger.warn(
+          `${interruptedRuns.length} exécution(s) restée(s) en cours marquée(s) comme échouée(s) au démarrage.`,
+        );
+      }
+    } catch (error) {
+      this.logger.error(
+        'Impossible de corriger les exécutions restées en cours au démarrage.',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
 
   // Lire les volumes réellement communiqués par Python
   private extraireCounts(stdout: string): PipelineRunCounts | null {
@@ -82,91 +128,119 @@ export class PipelineService {
     }
   }
 
-  // Lancement automatique ou manuel
-  async executer(trigger: PipelineTrigger): Promise<PipelineRunDocument> {
-    if (this.enCours) {
-      throw new ConflictException('Un pipeline est déjà en cours.');
+  async startRun(trigger: PipelineTrigger): Promise<StartedPipelineRun> {
+    if (this.isRunning) {
+      throw new ConflictException(PIPELINE_ALREADY_RUNNING_MESSAGE);
     }
 
-    this.enCours = true;
-
-    const debut = new Date();
-    let execution: PipelineRunDocument | null = null;
+    this.isRunning = true;
+    let started = false;
 
     try {
-      // Enregistrer le début dans MongoDB
-      execution = await this.pipelineRunModel.create({
+      const run = await this.pipelineRunModel.create({
         type: 'full',
-        startedAt: debut,
+        startedAt: new Date(),
         trigger,
         status: 'running',
       });
 
-      this.logger.log('Démarrage du pipeline Python');
+      const completion = this.completeRun(run);
+      started = true;
 
-      // Lancer Python
-      const resultat = await this.pythonExecutionService.executer();
+      return { run, completion };
+    } finally {
+      if (!started) {
+        this.isRunning = false;
+      }
+    }
+  }
 
-      execution.endedAt = new Date();
+  async startManualRun(): Promise<PipelineRunStartedDto> {
+    const { run } = await this.startRun('manual');
 
-      execution.durationMs = execution.endedAt.getTime() - debut.getTime();
+    return {
+      id: run.id,
+      type: run.type,
+      trigger: run.trigger,
+      status: run.status,
+      startedAt: run.startedAt,
+    };
+  }
 
-      execution.exitCode = resultat.exitCode;
+  async executer(trigger: PipelineTrigger): Promise<PipelineRunDocument> {
+    const { completion } = await this.startRun(trigger);
+    return completion;
+  }
 
-      // Récupérer les volumes envoyés par Python
-      execution.counts = this.extraireCounts(resultat.stdout);
+  private async completeRun(
+    run: PipelineRunDocument,
+  ): Promise<PipelineRunDocument> {
+    try {
+      await this.runPythonScript(run);
+      run.endedAt = new Date();
+      run.durationMs = run.endedAt.getTime() - run.startedAt.getTime();
+      await this.saveFinishedRun(run);
+      return run;
+    } finally {
+      this.isRunning = false;
+    }
+  }
 
-      if (execution.counts === null) {
+  private async runPythonScript(run: PipelineRunDocument): Promise<void> {
+    try {
+      this.logger.log(`Démarrage du pipeline (déclencheur : ${run.trigger}).`);
+
+      const result = await this.pythonExecutionService.executer();
+
+      run.exitCode = result.exitCode;
+      run.counts = this.extraireCounts(result.stdout);
+
+      if (run.counts === null) {
         this.logger.warn('Python n’a pas communiqué les volumes du pipeline.');
       }
 
-      // Vérifier le résultat de Python
-      if (resultat.exitCode === 0 && !resultat.timeout) {
-        execution.status = 'succeeded';
-
+      if (result.exitCode === 0 && !result.timeout) {
+        run.status = 'succeeded';
         this.logger.log('Pipeline terminé avec succès.');
-      } else {
-        execution.status = 'failed';
-
-        const message = resultat.timeout
-          ? 'Le pipeline a dépassé le temps maximal.'
-          : resultat.stderr.trim() || 'Échec du script Python.';
-
-        execution.errorMessages = [message.slice(0, 500)];
-
-        this.logger.error('Échec du pipeline Python.');
+        return;
       }
 
-      // Enregistrer le résultat final
-      await execution.save();
-
-      return execution;
-    } catch (erreur) {
-      const message =
-        erreur instanceof Error ? erreur.message : 'Erreur inconnue';
-
-      this.logger.error(`Erreur pendant le pipeline : ${message}`);
-
-      if (execution) {
-        execution.status = 'failed';
-        execution.endedAt = new Date();
-
-        execution.durationMs = execution.endedAt.getTime() - debut.getTime();
-
-        execution.errorMessages = [message.slice(0, 500)];
-
-        try {
-          await execution.save();
-        } catch {
-          this.logger.error('Impossible d’enregistrer l’échec dans MongoDB.');
-        }
-      }
-
-      throw new InternalServerErrorException(
-        'Impossible d’exécuter le pipeline.',
+      run.status = 'failed';
+      run.errorMessages = [this.describeFailure(result)];
+      this.logger.error(
+        `Échec du pipeline : code de sortie ${result.exitCode}, délai dépassé : ${result.timeout ? 'oui' : 'non'}.`,
+        result.stderr,
       );
-    } finally {
-      this.enCours = false;
+    } catch (error) {
+      run.status = 'failed';
+      run.errorMessages = [UNEXPECTED_FAILURE_MESSAGE];
+      this.logger.error(
+        UNEXPECTED_FAILURE_MESSAGE,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+  }
+
+  private describeFailure(result: ResultatPython): string {
+    if (result.timeout) {
+      return TIMEOUT_MESSAGE;
+    }
+
+    if (result.exitCode === null || result.exitCode < 0) {
+      return START_FAILURE_MESSAGE;
+    }
+
+    return `Le script Python s'est terminé avec le code ${result.exitCode}.`;
+  }
+
+  private async saveFinishedRun(run: PipelineRunDocument): Promise<void> {
+    try {
+      await run.save();
+    } catch (error) {
+      this.logger.error(
+        'Impossible d’enregistrer la fin de l’exécution dans MongoDB.',
+        error instanceof Error ? error.stack : String(error),
+      );
     }
   }
 
