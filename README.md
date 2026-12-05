@@ -357,33 +357,77 @@ L'exploration détaillée est dans `notebooks/eda.ipynb`. Le service ne dépend 
 
 ## 10. Déclenchement automatique
 
+Le pipeline Python peut être lancé de deux façons. Dans les deux cas, NestJS crée un document dans `pipeline_runs`, lance le script avec `child_process` (`PythonExecutionService`), lit son code de sortie et enregistre le résultat.
+
+| Mode | Déclencheur (`trigger`) | Comment |
+|---|---|---|
+| Automatique | `scheduled` | Tâche périodique `@nestjs/schedule` (`PipelineScheduler`), active seulement si `PIPELINE_CRON_ENABLED=true` |
+| Manuel | `manual` | `POST /api/v1/admin/pipeline/run`, réservé au rôle `admin` |
+
+### Fréquence de la tâche automatique
+
 | Élément | Valeur |
 |---|---|
-| Technologie | Tâche périodique NestJS avec `@nestjs/schedule` |
-| Fréquence | Chaque jour à **3 h**, fuseau `America/Toronto` (heure de Montréal) |
-| Expression cron | `0 0 3 * * *` (secondes, minutes, heures, jour, mois, jour de la semaine) |
-| Activation | `PIPELINE_CRON_ENABLED=true` |
-| Désactivation | `PIPELINE_CRON_ENABLED=false` (valeur recommandée en développement) |
-| Lancement manuel | `POST /api/v1/admin/pipeline/run` |
-| Protection actuelle | Clé secrète `ADMIN_PIPELINE_KEY` envoyée dans l'en-tête `x-admin-pipeline-key` ; une authentification JWT avec rôle administrateur reste à intégrer |
-| Suivi | Collection MongoDB `pipeline_runs` |
-| Concurrence | Une seule exécution à la fois **par processus NestJS** ; une nouvelle demande manuelle reçoit HTTP `409 Conflict` |
-| Échec | Statut `failed`, journalisation côté serveur et message d'erreur court ; le serveur continue à fonctionner |
+| Expression cron | `0 0 3 * * *` (secondes, minutes, heures, jour du mois, mois, jour de la semaine) |
+| Fuseau horaire | `America/Toronto` |
+| En clair | Tous les jours à 3 h du matin, heure de Montréal (heure normale ou heure d'été selon la saison) |
+| Activation | `PIPELINE_CRON_ENABLED=true` ; la valeur par défaut est `false`, donc la tâche ne fait rien tant qu'on ne l'active pas |
+
+L'expression et le fuseau sont écrits dans `src/pipeline/pipeline.scheduler.ts` : ils ne se changent pas par une variable d'environnement.
+
+### Lancer une exécution à la main
+
+Il faut le jeton d'un compte `admin` (obtenu avec `POST /auth/tokens`) :
+
+```http
+POST /api/v1/admin/pipeline/run
+Authorization: Bearer <jeton admin>
+```
+
+La route n'attend pas la fin du traitement. Elle répond tout de suite `202 Accepted` avec l'exécution créée, puis le script tourne en arrière-plan :
+
+```json
+{
+  "id": "6741a3e4c1d2e3f4a5061930",
+  "type": "full",
+  "trigger": "manual",
+  "status": "running",
+  "startedAt": "2026-12-04T20:30:00.000Z"
+}
+```
+
+L'avancement se suit avec `GET /api/v1/admin/pipeline/runs/{id}`. Sans jeton : `401` ; avec un compte `user` : `403`.
+
+### Une seule exécution à la fois
+
+- Le verrou est pris avant tout accès à la base, donc deux demandes simultanées ne peuvent pas passer toutes les deux. Il est toujours libéré à la fin, que l'exécution réussisse, échoue, dépasse le temps maximal ou rencontre une erreur inattendue.
+- **Lancement manuel pendant une exécution** : `409 Conflict` en Problem Details (« Une exécution du pipeline est déjà en cours. »), et aucun document n'est créé dans `pipeline_runs`.
+- **Tâche automatique pendant une exécution** : elle saute ce tour sans erreur et écrit un avertissement (`warn`) dans les journaux du serveur. Elle réessaiera la nuit suivante.
+- **Redémarrage du serveur** : au démarrage, les exécutions restées `running` (serveur arrêté pendant un traitement) passent à `failed` avec le message « Interrompue par un redémarrage du serveur. ».
+- **Limite connue** : le verrou est gardé en mémoire. Il ne protège qu'une seule instance de l'API ; avec plusieurs instances, chacune pourrait lancer sa propre exécution.
+
+### En cas d'échec
+
+Un code de sortie différent de 0, un dépassement de `PIPELINE_TIMEOUT_MS` (le processus est alors arrêté) ou une erreur inattendue donnent le statut `failed`. Le serveur ne s'arrête pas :
+
+- `errorMessages` contient seulement un message court en français, par exemple « Le script Python s'est terminé avec le code 1. », « Le pipeline a dépassé le temps maximal et a été arrêté. » ou « Le script Python n'a pas pu être lancé. ». La sortie d'erreur de Python (pile d'appels, chemins de fichiers) n'est jamais enregistrée en base ni renvoyée au client ;
+- le détail complet (code de sortie et sortie d'erreur de Python) est écrit dans les journaux du serveur avec le `Logger` de NestJS ;
+- la tâche automatique réessaiera la nuit suivante, à 3 h ; un admin peut aussi relancer à la main.
 
 ### Suivi des exécutions dans `pipeline_runs`
 
-Chaque lancement crée un document avec les champs suivants :
+| Champ | Contenu |
+|---|---|
+| `type` | Type de traitement : toujours `full` pour l'instant |
+| `trigger` | `scheduled` (tâche automatique) ou `manual` (route admin) |
+| `status` | `running` au démarrage, puis `succeeded` ou `failed` |
+| `startedAt`, `endedAt` | Dates de début et de fin (ISO 8601, UTC) |
+| `durationMs` | Durée en millisecondes, calculée par NestJS |
+| `exitCode` | Code de sortie du processus Python (`0` = fin normale, `null` si le processus a été arrêté) |
+| `counts` | Volumes `fetched`, `inserted`, `updated`, `rejected` envoyés par Python, ou `null` |
+| `errorMessages` | Message court en français en cas d'échec, sinon liste vide |
 
-- `type` : type de traitement (`full` dans l'implémentation actuelle).
-- `trigger` : `scheduled` (cron) ou `manual` (route HTTP).
-- `status` : `running` au démarrage, puis `succeeded` ou `failed`.
-- `startedAt` et `endedAt` : dates de début et de fin.
-- `durationMs` : durée calculée par NestJS, en millisecondes.
-- `exitCode` : code de sortie du processus Python (`0` indique une fin normale).
-- `counts` : volumes retournés par Python, ou `null` si aucun compteur valide n'est communiqué.
-- `errorMessages` : messages d'erreur courts.
-
-Les documents créés avant l'harmonisation peuvent encore contenir `trigger: "cron"` ou `status: "success"` ; ces anciens documents ne sont pas modifiés automatiquement.
+Les anciennes valeurs `trigger: "cron"` et `status: "success"` ne sont plus utilisées : elles sont remplacées par `scheduled` et `succeeded`. Les documents déjà enregistrés avec ces anciennes valeurs ne sont pas modifiés automatiquement.
 
 ### Transmission des volumes depuis Python
 
@@ -393,30 +437,19 @@ Le script Python doit écrire sur sa sortie standard une ligne qui commence exac
 PIPELINE_COUNTS={"fetched":150,"inserted":100,"updated":40,"rejected":10}
 ```
 
-**Ces nombres illustrent seulement le format attendu**, ils ne représentent pas une collecte réelle.
+**Ces nombres illustrent seulement le format attendu**, ils ne représentent pas une collecte réelle. NestJS vérifie que les quatre valeurs sont des entiers positifs ou nuls ; si la ligne est absente ou incorrecte, `counts` vaut `null` et aucun volume n'est inventé.
 
-| Compteur | Signification |
-|---|---|
-| `fetched` | Éléments récupérés |
-| `inserted` | Éléments insérés |
-| `updated` | Éléments mis à jour |
-| `rejected` | Éléments rejetés |
+### Configuration et état actuel
 
-NestJS vérifie que les quatre valeurs sont des entiers positifs ou nuls avant de les enregistrer dans `counts`. Si la ligne est absente ou incorrecte, `counts` est `null`. Le script de test `pipeline/test_run.py` peut transmettre quatre zéros, car il ne collecte aucun film. **Les volumes réels de TMDB dépendront de l'intégration du véritable script Python**, qui devra calculer ces compteurs.
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PYTHON_BIN` | `python3` | Interpréteur Python (sous Windows, utiliser `python` : `python3` y lance l'alias du Microsoft Store) |
+| `PIPELINE_SCRIPT` | `pipeline/run.py` | Script lancé, chemin relatif au dossier de l'API |
+| `PIPELINE_TIMEOUT_MS` | `7200000` (2 h) | Temps maximal avant l'arrêt du processus (minimum 1000) |
+| `PIPELINE_CRON_ENABLED` | `false` | `true` pour activer la tâche automatique |
+| `TMDB_API_KEY` | aucune | Clé TMDB transmise au script Python |
 
-### Configuration du pipeline
-
-Variables lues dans le fichier `.env` :
-
-```env
-PYTHON_BIN=python3
-PIPELINE_SCRIPT=pipeline/test_run.py
-PIPELINE_TIMEOUT_MS=7200000
-PIPELINE_CRON_ENABLED=false
-# ADMIN_PIPELINE_KEY : générer une clé aléatoire secrète d'au moins 32 caractères
-```
-
-La clé administrateur et la connexion MongoDB doivent rester dans le `.env` local ou les secrets de l'hébergeur, jamais dans Git. Le script `pipeline/test_run.py` sert uniquement à valider l'orchestration ; ne pas activer le cron sur le vrai traitement tant que `pipeline/run.py` n'est pas prêt.
+**État actuel** : le script par défaut `pipeline/run.py` n'existe pas encore dans le dépôt. Seul `src/pipeline/bronze.py` (collecte Bronze) est présent, et il n'écrit pas encore la ligne `PIPELINE_COUNTS=`. Tant que le script complet Bronze → Silver → Gold n'est pas prêt, une exécution se termine par `failed` (« Le script Python s'est terminé avec le code 2. », le code que renvoie Python quand le fichier est introuvable). Il ne faut donc pas activer la tâche automatique pour l'instant.
 
 ### Import initial (une seule fois)
 ```bash
@@ -453,13 +486,13 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | GET | `/me/watchlist` | user | Voir « Ma liste » |
 | POST | `/me/watchlist/:movieId` | user | Ajouter un film |
 | DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
-| POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement |
+| POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement en arrière-plan (`202`, ou `409` si une exécution est déjà en cours) |
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
 | GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
-> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`, `POST /admin/pipeline/run`.
-> Les routes admin (`POST`, `PATCH`, `DELETE /movies` et `/admin/*`) seront réservées au rôle `admin` : le guard JWT global les protège déjà par défaut.
+> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`.
+> Les routes `/admin/*` sont réservées au rôle `admin` (`@Roles('admin')`) : sans jeton `401`, avec le rôle `user` `403`. Les routes admin `POST`, `PATCH` et `DELETE /movies` seront réservées de la même façon ; le guard JWT global les protège déjà par défaut.
 
 ### Authentification dans Swagger
 Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
@@ -556,10 +589,15 @@ JWT_SECRET=
 JWT_EXPIRES_IN=1h
 CLIENT_URL=http://localhost:5173
 TRUST_PROXY_HOPS=0
+PYTHON_BIN=python3
+PIPELINE_SCRIPT=pipeline/run.py
+PIPELINE_TIMEOUT_MS=7200000
+PIPELINE_CRON_ENABLED=false
+TMDB_API_KEY=
 ```
 `MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
-Le module d'orchestration utilise également, depuis le fichier `.env` local, `PYTHON_BIN`, `PIPELINE_SCRIPT`, `PIPELINE_TIMEOUT_MS`, `PIPELINE_CRON_ENABLED` et `ADMIN_PIPELINE_KEY` (voir la section 10). Ces paramètres ne sont pas nécessairement ajoutés à `.env.example` et ne sont pas validés par le schéma Joi actuel. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée par ce planificateur, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`.
+Les variables du pipeline (voir la section 10) sont aussi présentes dans `.env.example` et validées par Joi : `PYTHON_BIN` vaut `python3` par défaut (mettre `python` sous Windows) ; `PIPELINE_SCRIPT` vaut `pipeline/run.py` par défaut (chemin relatif au dossier de l'API) ; `PIPELINE_TIMEOUT_MS` vaut `7200000` (2 h) par défaut, entier ≥ 1000 ; `PIPELINE_CRON_ENABLED` vaut `false` par défaut et n'accepte que `true` ou `false` ; `TMDB_API_KEY` est facultative et transmise au script Python. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`. Le lancement manuel est protégé par un jeton JWT admin : il n'y a plus de clé `ADMIN_PIPELINE_KEY`.
 
 Variables prévues pour les autres fonctionnalités du projet, à intégrer progressivement :
 ```env
