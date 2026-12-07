@@ -1,19 +1,45 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
+// Paramètres utilisés par le pipeline pour calculer les indicateurs
+@Schema({ _id: false, versionKey: false })
+export class GoldKpisParameters {
+  @Prop({ type: Number })
+  minVotes: number;
+
+  @Prop({ type: Number })
+  minRating: number;
+
+  @Prop({ type: String })
+  topLanguageSelection: string;
+}
+
+export const GoldKpisParametersSchema =
+  SchemaFactory.createForClass(GoldKpisParameters);
+
+// Collection écrite par le pipeline Python (#34) : l'API ne fait que la lire
 @Schema({ collection: 'gold_kpis', versionKey: false })
 export class GoldKpis {
   @Prop({ type: Number, default: 0 })
   totalMovies: number;
 
   @Prop({ type: Number, default: 0 })
-  averageRating: number;
+  ratedMovies: number;
 
   @Prop({ type: Number, default: 0 })
-  nowPlayingCount: number;
+  averageRating: number;
 
   @Prop({ type: String, default: null })
   topGenre: string | null;
+
+  @Prop({ type: String, default: null })
+  mostRepresentedGenre: string | null;
+
+  @Prop({ type: String, default: null })
+  topRatedLanguage: string | null;
+
+  @Prop({ type: GoldKpisParametersSchema, default: null })
+  parameters: GoldKpisParameters | null;
 
   @Prop({ type: Date, default: Date.now })
   updatedAt: Date;
