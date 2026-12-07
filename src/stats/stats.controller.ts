@@ -1,12 +1,21 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../common/decorators/public.decorator';
+import {
+  QueryGenreStatsDto,
+  QueryLanguageStatsDto,
+  QueryPopularityRatingDto,
+} from './dto/query-stats.dto';
 import { StatsService } from './stats.service';
 
+// Statistiques publiques : le tableau de bord utilisateur les lit sans jeton
+@Public()
 @ApiTags('Stats')
 @Controller('stats')
 export class StatsController {
@@ -24,34 +33,38 @@ export class StatsController {
 
   @Get('genres')
   @ApiOperation({
-    summary: 'Note moyenne, médiane et nombre de films par genre',
+    summary:
+      'Genres les plus représentés (sortBy=movieCount) ou les mieux notés (sortBy=averageRating)',
   })
   @ApiOkResponse({
     description: 'Une ligne par genre et la date de mise à jour.',
   })
-  getGenres() {
-    return this.statsService.getGenres();
+  @ApiBadRequestResponse({ description: 'Paramètre sortBy invalide.' })
+  getGenres(@Query() query: QueryGenreStatsDto) {
+    return this.statsService.getGenres(query);
   }
 
-  @Get('roi')
-  @ApiOperation({
-    summary: 'Rentabilité médiane par genre et tranche de budget',
-  })
+  @Get('languages')
+  @ApiOperation({ summary: 'Langues avec le plus de films bien notés' })
   @ApiOkResponse({
-    description: 'Une ligne par genre et tranche, et la date de mise à jour.',
+    description: 'Une ligne par langue et la date de mise à jour.',
   })
-  getRoi() {
-    return this.statsService.getRoi();
+  @ApiBadRequestResponse({ description: 'Paramètres invalides.' })
+  getLanguages(@Query() query: QueryLanguageStatsDto) {
+    return this.statsService.getLanguages(query);
   }
 
-  @Get('decades')
+  @Get('popularity-rating')
   @ApiOperation({
-    summary: 'Nombre de films, durée et note moyennes par décennie',
+    summary:
+      'Corrélation entre popularité et note, avec un échantillon pour le nuage de points',
   })
   @ApiOkResponse({
-    description: 'Une ligne par décennie et la date de mise à jour.',
+    description:
+      'Coefficients de Pearson et de Spearman, et jusqu’à 2000 films (tmdbId, title, popularity, voteAverage).',
   })
-  getDecades() {
-    return this.statsService.getDecades();
+  @ApiNotFoundResponse({ description: 'Aucune donnée pour ce genre.' })
+  getPopularityRating(@Query() query: QueryPopularityRatingDto) {
+    return this.statsService.getPopularityRating(query);
   }
 }

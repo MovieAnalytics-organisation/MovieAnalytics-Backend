@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
@@ -23,6 +24,8 @@ import {
   ApiParam,
   ApiTags,
 } from '@nestjs/swagger';
+import { Public } from '../common/decorators/public.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { QueryMoviesDto } from './dto/query-movies.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
@@ -39,6 +42,7 @@ export class MoviesController {
   constructor(private readonly moviesService: MoviesService) {}
 
   @Get()
+  @Public()
   @ApiOperation({ summary: 'Lister les films (paginé, filtres, tri)' })
   @ApiOkResponse({
     description: 'Une page de films et ses métadonnées de pagination.',
@@ -48,6 +52,7 @@ export class MoviesController {
   }
 
   @Get(':tmdbId')
+  @Public()
   @ApiOperation({ summary: "Consulter le détail d'un film" })
   @ApiParam({
     name: 'tmdbId',
@@ -69,10 +74,9 @@ export class MoviesController {
     return this.moviesService.findOne(tmdbId);
   }
 
-  // TODO #40 : ajouter @UseGuards(JwtAuthGuard, RolesGuard) et @Roles('admin')
-  // sur ces 3 routes quand l'epic #50 (authentification) sera dans develop.
-
   @Post()
+  @Roles('admin')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Ajouter un film (administrateur)' })
   @ApiCreatedResponse({ description: 'Film créé.' })
   @ApiBadRequestResponse({ description: 'Données invalides.' })
@@ -84,6 +88,8 @@ export class MoviesController {
   }
 
   @Patch(':tmdbId')
+  @Roles('admin')
+  @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Modifier un film (administrateur)' })
   @ApiParam({
     name: 'tmdbId',
@@ -101,6 +107,8 @@ export class MoviesController {
   }
 
   @Delete(':tmdbId')
+  @Roles('admin')
+  @ApiBearerAuth('bearer')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Supprimer un film (administrateur)' })
   @ApiParam({
