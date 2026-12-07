@@ -6,7 +6,9 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { StatsService } from './stats.service';
+import { Public } from '../common/decorators/public.decorator';
 
+@Public()
 @ApiTags('Stats')
 @Controller('stats')
 export class StatsController {
