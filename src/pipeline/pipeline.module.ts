@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 
@@ -7,7 +6,6 @@ import { PythonExecutionService } from './python-execution.service';
 import { PipelineScheduler } from './pipeline.scheduler';
 import { PipelineRun, PipelineRunSchema } from './schemas/pipeline-run.schema';
 import { PipelineController } from './pipeline.controller';
-
 
 @Module({
   imports: [
@@ -21,20 +19,11 @@ import { PipelineController } from './pipeline.controller';
   ],
 
   // Services gérés par NestJS
-  providers: [
-    PythonExecutionService,
-    PipelineService,
-    PipelineScheduler,
-  ],
+  providers: [PythonExecutionService, PipelineService, PipelineScheduler],
 
   // Services accessibles depuis les autres modules
-  exports: [
-    MongooseModule,
-    PythonExecutionService,
-    PipelineService,
-  ],
-  
+  exports: [MongooseModule, PythonExecutionService, PipelineService],
+
   controllers: [PipelineController],
-  
 })
 export class PipelineModule {}

@@ -1,47 +1,59 @@
-
+import { Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
-    Controller,
-    Post,
-    UseGuards,
-  } from '@nestjs/common';
-  
-  import { PipelineService } from '../pipeline/pipeline.service';
-  import { AdminPipelineGuard } from './admin-pipeline.guard';
-  
-  @Controller('admin/pipeline')
-  
-  // Protéger les routes du contrôleur
-  @UseGuards(AdminPipelineGuard)
-  export class AdminPipelineController {
-  
-    // Injection de dépendances vue en classe
-    constructor(
-      private readonly pipelineService: PipelineService,
-    ) {}
-  
-    // Lancement manuel du pipeline Python
-    @Post('run')
-    async lancerManuellement() {
-  
-      // Exécuter le pipeline avec le déclencheur manuel
-      const execution = await this.pipelineService.executer(
-        'manual',
-      );
-  
-      // Retourner les informations de l'exécution
-      return {
-        id: execution._id.toString(),
-        type: execution.type,
-        trigger: execution.trigger,
-        status: execution.status,
-        startedAt: execution.startedAt,
-        endedAt: execution.endedAt,
-        durationMs: execution.durationMs,
-        exitCode: execution.exitCode,
-  
-        // Volumes réellement communiqués par Python
-        counts: execution.counts,
-      };
-    }
+  ApiAcceptedResponse,
+  ApiBearerAuth,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
+import { Roles } from '../common/decorators/roles.decorator';
+import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
+import { PipelineRunStartedDto } from '../pipeline/dto/pipeline-run-started.dto';
+import {
+  PIPELINE_ALREADY_RUNNING_MESSAGE,
+  PipelineService,
+} from '../pipeline/pipeline.service';
+
+@ApiTags('Pipeline')
+@ApiBearerAuth('bearer')
+@Roles('admin')
+@Controller('admin/pipeline')
+export class AdminPipelineController {
+  constructor(private readonly pipelineService: PipelineService) {}
+
+  @Post('run')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({
+    summary: 'Lancer le pipeline manuellement (administrateur)',
+    description:
+      "Crée une exécution avec le déclencheur manual et lance le traitement en arrière-plan. Suivre l'avancement avec GET /admin/pipeline/runs/{id}.",
+  })
+  @ApiAcceptedResponse({
+    description: "L'exécution a été créée et le traitement a commencé.",
+    type: PipelineRunStartedDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Jeton manquant, invalide ou expiré.',
+    type: ProblemDetailsDto,
+  })
+  @ApiForbiddenResponse({
+    description: 'Réservé au rôle admin.',
+    type: ProblemDetailsDto,
+  })
+  @ApiConflictResponse({
+    description: PIPELINE_ALREADY_RUNNING_MESSAGE,
+    type: ProblemDetailsDto,
+    example: {
+      type: 'about:blank',
+      title: "Conflit avec l'état actuel",
+      status: 409,
+      detail: PIPELINE_ALREADY_RUNNING_MESSAGE,
+      instance: '/api/v1/admin/pipeline/run',
+    },
+  })
+  startRun(): Promise<PipelineRunStartedDto> {
+    return this.pipelineService.startManualRun();
   }
-  
+}

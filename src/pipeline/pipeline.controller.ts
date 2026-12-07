@@ -11,16 +11,20 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { Roles } from '../common/decorators/roles.decorator';
+import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
 import { QueryPipelineRunsDto } from './dto/query-pipeline-runs.dto';
 import { PipelineService } from './pipeline.service';
 
-// Les guards JWT et Roles sont globaux (AuthModule) :
-// @Roles('admin') sur la classe protège les 3 routes (#40).
-
 @ApiTags('Pipeline')
 @ApiBearerAuth('bearer')
-@ApiUnauthorizedResponse({ description: 'Jeton manquant, invalide ou expiré.' })
-@ApiForbiddenResponse({ description: 'Réservé aux administrateurs.' })
+@ApiUnauthorizedResponse({
+  description: 'Jeton manquant, invalide ou expiré.',
+  type: ProblemDetailsDto,
+})
+@ApiForbiddenResponse({
+  description: 'Réservé au rôle admin.',
+  type: ProblemDetailsDto,
+})
 @Roles('admin')
 @Controller('admin')
 export class PipelineController {
