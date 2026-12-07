@@ -1,19 +1,31 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import { Roles } from '../common/decorators/roles.decorator';
+import { ProblemDetailsDto } from '../common/dto/problem-details.dto';
 import { QueryPipelineRunsDto } from './dto/query-pipeline-runs.dto';
 import { PipelineService } from './pipeline.service';
 
-// TODO : ajouter @UseGuards(JwtAuthGuard, RolesGuard) et @Roles('admin')
-// quand l'epic #50 (authentification) sera dans develop.
-
 @ApiTags('Pipeline')
+@ApiBearerAuth('bearer')
+@ApiUnauthorizedResponse({
+  description: 'Jeton manquant, invalide ou expiré.',
+  type: ProblemDetailsDto,
+})
+@ApiForbiddenResponse({
+  description: 'Réservé au rôle admin.',
+  type: ProblemDetailsDto,
+})
+@Roles('admin')
 @Controller('admin')
 export class PipelineController {
   constructor(private readonly pipelineService: PipelineService) {}

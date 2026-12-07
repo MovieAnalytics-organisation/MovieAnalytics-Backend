@@ -121,12 +121,13 @@ export function setTestEnvironment(
   process.env.JWT_EXPIRES_IN = '1h';
   process.env.CLIENT_URL = TEST_CLIENT_URL;
   process.env.TRUST_PROXY_HOPS = '0';
+  process.env.PIPELINE_CRON_ENABLED = 'false';
   Object.assign(process.env, environment);
 }
 
 export async function createSecurityTestApp(
   extraModules: ModuleMetadata['imports'] = [],
-  overrides: { provider: Type; useValue: unknown }[] = [],
+  overrides: { provider: Type | string; useValue: unknown }[] = [],
   environment: Record<string, string> = {},
 ): Promise<SecurityTestApp> {
   setTestEnvironment(environment);

@@ -1,4 +1,3 @@
-
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
@@ -28,7 +27,6 @@ import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
   imports: [
-    // Configuration des variables d'environnement
     ConfigModule.forRoot({
       isGlobal: true,
       load: [databaseConfig],
@@ -72,6 +70,13 @@ import { WatchlistModule } from './watchlist/watchlist.module';
             then: Joi.required(),
             otherwise: Joi.optional().default(0),
           }),
+        PYTHON_BIN: Joi.string().default('python3'),
+        PIPELINE_SCRIPT: Joi.string().default('pipeline/run.py'),
+        PIPELINE_TIMEOUT_MS: Joi.number().integer().min(1000).default(7200000),
+        PIPELINE_CRON_ENABLED: Joi.string()
+          .valid('true', 'false')
+          .default('false'),
+        TMDB_API_KEY: Joi.string().allow('').optional(),
       }),
       validationOptions: {
         libraryOptions: {
@@ -90,8 +95,7 @@ import { WatchlistModule } from './watchlist/watchlist.module';
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         uri: configService.getOrThrow<string>('database.uri'),
-        autoIndex:
-          configService.get<string>('NODE_ENV') !== 'production',
+        autoIndex: configService.get<string>('NODE_ENV') !== 'production',
       }),
     }),
 
