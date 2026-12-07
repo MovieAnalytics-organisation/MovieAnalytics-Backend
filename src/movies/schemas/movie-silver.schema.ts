@@ -81,4 +81,7 @@ MovieSilverSchema.index({ voteAverage: -1 });
 MovieSilverSchema.index({ voteCount: -1 });
 MovieSilverSchema.index({ popularity: -1 });
 MovieSilverSchema.index({ releaseDate: -1 });
-MovieSilverSchema.index({ title: 'text' }, { default_language: 'none' });
+MovieSilverSchema.index({ title: 'text' }, {
+  default_language: 'none',
+  language_override: 'searchLanguage'
+});

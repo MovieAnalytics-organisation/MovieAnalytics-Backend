@@ -1,3 +1,4 @@
+
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
@@ -37,6 +38,12 @@ export class GoldKpis {
 
   @Prop({ type: String, default: null })
   topRatedLanguage: string | null;
+
+  @Prop({ type: Number, default: null })
+  nowPlayingCount: number | null;
+
+  @Prop({ type: Date, default: null })
+  nowPlayingDate: Date | null;
 
   @Prop({ type: GoldKpisParametersSchema, default: null })
   parameters: GoldKpisParameters | null;

@@ -8,7 +8,7 @@ api_key = os.getenv("TMDB_API_KEY")
 mongo_uri = os.getenv("MONGODB_URI")
 
 client = MongoClient(mongo_uri)
-db = client.get_default_database()
+db = client["bookmymovie"]
 collection = db["movies_bronze"]
 
 url = "https://api.themoviedb.org/3/discover/movie"
