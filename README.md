@@ -446,10 +446,10 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | GET | `/lists/now-playing` | user | Films à l'affiche au Canada |
 | GET | `/lists/upcoming` | user | Films à venir |
 | GET | `/lists/trending` | user | Tendances du jour |
-| GET | `/stats/kpis` | public | Indicateurs |
-| GET | `/stats/genres` | public | Notes par genre |
-| GET | `/stats/roi` | public | Rentabilité |
-| GET | `/stats/decades` | public | Évolution par décennie |
+| GET | `/stats/kpis` | public | Indicateurs du tableau de bord (total de films, genre en tête, langue la mieux notée) |
+| GET | `/stats/genres` | public | Genres les plus représentés ou les mieux notés (Q1, Q3) |
+| GET | `/stats/languages` | public | Langues avec le plus de films bien notés (Q2) |
+| GET | `/stats/popularity-rating` | public | Corrélation popularité/note + échantillon pour le nuage de points (Q4) |
 | GET | `/me/watchlist` | user | Voir « Ma liste » |
 | POST | `/me/watchlist/:movieId` | user | Ajouter un film |
 | DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
@@ -458,6 +458,7 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 | GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
+POST /admin/pipeline/run n'est plus « à venir », puisque Mehdi l'a faite, et la protection admin n'est plus au futur.
 > Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`, `POST /admin/pipeline/run`.
 > Les routes admin (`POST`, `PATCH`, `DELETE /movies` et `/admin/*`) seront réservées au rôle `admin` : le guard JWT global les protège déjà par défaut.
 
@@ -466,6 +467,11 @@ Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : env
 
 ### Paramètres de `GET /movies`
 `page` (défaut 1), `limit` (défaut 20, max 100), `q` (recherche dans le titre), `genre`, `language` (code ISO 639-1), `year`, `minRating` (0 à 10), `minVotes`, `sort` (`popularity`, `voteAverage`, `voteCount`, `releaseDate`, préfixe `-` pour décroissant ; défaut `-popularity`).
+
+### Paramètres de `/stats`
+- `GET /stats/genres` : `sortBy` = `averageRating` (défaut) ou `movieCount`, en ordre décroissant.
+- `GET /stats/languages` : `sortBy` = `wellRatedCount` (défaut), `percentage` ou `movieCount` ; `limit` (défaut 10, max 200) ; `minMovies` (défaut 0). Un film « bien noté » a une note ≥ 7 et au moins 100 votes.
+- `GET /stats/popularity-rating` : `genre` (facultatif). Sans genre, la corrélation porte sur tous les films notés.
 
 ### Exemple
 Toutes les listes paginées (`/movies`, `/admin/pipeline/runs`) renvoient `{ data, meta: { page, limit, total, totalPages } }`.
