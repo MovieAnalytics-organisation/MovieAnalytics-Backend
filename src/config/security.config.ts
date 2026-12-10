@@ -8,7 +8,9 @@ export const THROTTLE_ERROR_MESSAGE = 'Trop de requêtes. Réessayez plus tard.'
 
 export const GLOBAL_THROTTLE = { ttl: 60_000, limit: 100 };
 export const LOGIN_THROTTLE = { default: { ttl: 60_000, limit: 5 } };
-export const REGISTRATION_THROTTLE = { default: { ttl: 3_600_000, limit: 5 } };
+export const REGISTRATION_THROTTLE = {
+  default: { ttl: 60_000, limit: 5 },
+};
 
 export function parseClientOrigins(value: string): string[] {
   return value
