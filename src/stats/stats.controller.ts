@@ -11,6 +11,7 @@ import {
   QueryGenreStatsDto,
   QueryLanguageStatsDto,
   QueryPopularityRatingDto,
+  QueryKpisDto,
 } from './dto/query-stats.dto';
 import { StatsService } from './stats.service';
 
@@ -27,8 +28,8 @@ export class StatsController {
   @ApiNotFoundResponse({
     description: "Le pipeline n'a pas encore calculé les indicateurs.",
   })
-  getKpis() {
-    return this.statsService.getKpis();
+  getKpis(@Query() query: QueryKpisDto) {
+    return this.statsService.getKpis(query);
   }
 
   @Get('genres')

@@ -28,7 +28,7 @@ export class GoldKpis {
   ratedMovies: number;
 
   @Prop({ type: Number, default: 0 })
-  averageRating: number;
+  averageRating: number | null;
 
   @Prop({ type: String, default: null })
   topGenre: string | null;

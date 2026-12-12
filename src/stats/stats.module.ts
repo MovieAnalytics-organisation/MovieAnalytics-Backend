@@ -12,6 +12,10 @@ import {
 } from './schemas/gold-popularity-rating.schema';
 import { StatsController } from './stats.controller';
 import { StatsService } from './stats.service';
+import {
+  MovieSilver,
+  MovieSilverSchema,
+} from '../movies/schemas/movie-silver.schema';
 
 @Module({
   imports: [
@@ -20,6 +24,7 @@ import { StatsService } from './stats.service';
       { name: GoldGenre.name, schema: GoldGenreSchema },
       { name: GoldLanguage.name, schema: GoldLanguageSchema },
       { name: GoldPopularityRating.name, schema: GoldPopularityRatingSchema },
+      { name: MovieSilver.name, schema: MovieSilverSchema },
     ]),
   ],
   controllers: [StatsController],
