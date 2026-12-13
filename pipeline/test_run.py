@@ -1,0 +1,1 @@
+print("Test du pipeline réussi")

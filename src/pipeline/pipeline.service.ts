@@ -128,7 +128,7 @@ export class PipelineService implements OnApplicationBootstrap {
     }
   }
 
-  async startRun(trigger: PipelineTrigger): Promise<StartedPipelineRun> {
+  async startRun(trigger: PipelineTrigger, mode: string = 'full'): Promise<StartedPipelineRun> {
     if (this.isRunning) {
       throw new ConflictException(PIPELINE_ALREADY_RUNNING_MESSAGE);
     }
@@ -138,7 +138,7 @@ export class PipelineService implements OnApplicationBootstrap {
 
     try {
       const run = await this.pipelineRunModel.create({
-        type: 'full',
+        type: mode,
         startedAt: new Date(),
         trigger,
         status: 'running',
@@ -155,8 +155,8 @@ export class PipelineService implements OnApplicationBootstrap {
     }
   }
 
-  async startManualRun(): Promise<PipelineRunStartedDto> {
-    const { run } = await this.startRun('manual');
+  async startManualRun(mode: string = 'full'): Promise<PipelineRunStartedDto> {
+    const { run } = await this.startRun('manual', mode);
 
     return {
       id: run.id,
@@ -190,7 +190,7 @@ export class PipelineService implements OnApplicationBootstrap {
     try {
       this.logger.log(`Démarrage du pipeline (déclencheur : ${run.trigger}).`);
 
-      const result = await this.pythonExecutionService.executer();
+      const result = await this.pythonExecutionService.executer(run.type, run.id);
 
       run.exitCode = result.exitCode;
       run.counts = this.extraireCounts(result.stdout);
