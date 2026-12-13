@@ -10,21 +10,33 @@ import {
   GoldPopularityRating,
   GoldPopularityRatingSchema,
 } from './schemas/gold-popularity-rating.schema';
+import { Gold, GoldSchema } from './schemas/gold.schema';
 import { StatsController } from './stats.controller';
 import { StatsService } from './stats.service';
-import {
-  MovieSilver,
-  MovieSilverSchema,
-} from '../movies/schemas/movie-silver.schema';
+import { MoviesModule } from '../movies/movies.module';
 
 @Module({
   imports: [
+    MoviesModule,
     MongooseModule.forFeature([
-      { name: GoldKpis.name, schema: GoldKpisSchema },
-      { name: GoldGenre.name, schema: GoldGenreSchema },
-      { name: GoldLanguage.name, schema: GoldLanguageSchema },
-      { name: GoldPopularityRating.name, schema: GoldPopularityRatingSchema },
-      { name: MovieSilver.name, schema: MovieSilverSchema },
+      {
+        name: Gold.name,
+        schema: GoldSchema,
+        discriminators: [
+          { name: GoldKpis.name, schema: GoldKpisSchema, value: 'kpis' },
+          { name: GoldGenre.name, schema: GoldGenreSchema, value: 'genre' },
+          {
+            name: GoldLanguage.name,
+            schema: GoldLanguageSchema,
+            value: 'language',
+          },
+          {
+            name: GoldPopularityRating.name,
+            schema: GoldPopularityRatingSchema,
+            value: 'popularity_rating',
+          },
+        ],
+      },
     ]),
   ],
   controllers: [StatsController],

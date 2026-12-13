@@ -26,12 +26,11 @@ export class StatsService {
     private readonly movieSilverModel: Model<MovieSilver>,
   ) {}
 
-  // Indicateurs du tableau de bord (cartes en haut de page)
   async getKpis(query: QueryKpisDto) {
     const kpis = await this.kpisModel
-      .findOne()
+      .findOne({ type: 'kpis' })
       .sort({ updatedAt: -1 })
-      .select('-_id')
+      .select('-_id -type')
       .lean();
 
     if (!kpis) {
@@ -85,7 +84,6 @@ export class StatsService {
     return kpis;
   }
 
-  // Questions 1 et 3 : genres les plus représentés / les mieux notés
   async getGenres(query: QueryGenreStatsDto) {
     let hasFilters = false;
 
@@ -164,16 +162,15 @@ export class StatsService {
 
     const [data, updatedAt] = await Promise.all([
       this.genreModel
-        .find()
+        .find({ type: 'genre' })
         .sort({ [query.sortBy]: -1, genre: 1 })
-        .select('-_id')
+        .select('-_id -type')
         .lean(),
       this.getLastUpdate(),
     ]);
     return { data, updatedAt };
   }
 
-  // Question 2 : langues avec le plus de films bien notés
   async getLanguages(query: QueryLanguageStatsDto) {
     const { sortBy, limit, minMovies } = query;
 
@@ -247,17 +244,16 @@ export class StatsService {
 
     const [data, updatedAt] = await Promise.all([
       this.languageModel
-        .find({ movieCount: { $gte: minMovies } })
+        .find({ type: 'language', movieCount: { $gte: minMovies } })
         .sort({ [sortBy]: -1, language: 1 })
         .limit(limit)
-        .select('-_id')
+        .select('-_id -type')
         .lean(),
       this.getLastUpdate(),
     ]);
     return { data, updatedAt };
   }
 
-  // Question 4 : relation popularité / note
   async getPopularityRating(query: QueryPopularityRatingDto) {
     const genre = query.genre ?? null;
 
@@ -314,8 +310,8 @@ export class StatsService {
     }
 
     const result = await this.popularityRatingModel
-      .findOne({ genre })
-      .select('-_id')
+      .findOne({ type: 'popularity_rating', genre })
+      .select('-_id -type')
       .lean();
 
     if (!result) {
@@ -329,12 +325,12 @@ export class StatsService {
     return result;
   }
 
-  // Construction des filtres du tableau de bord
   private async buildFilter(query: QueryKpisDto) {
     const filter: {
+      type: 'movie';
       genres?: string;
       language?: string | { $in: string[] };
-    } = {};
+    } = { type: 'movie' };
 
     if (query.genre) {
       filter.genres = query.genre;
@@ -346,7 +342,7 @@ export class StatsService {
 
     if (query.minMovies > 0) {
       const results = await this.languageModel
-        .find({ movieCount: { $gte: query.minMovies } })
+        .find({ type: 'language', movieCount: { $gte: query.minMovies } })
         .lean();
 
       const languages = results.map(l => l.language);
@@ -363,10 +359,9 @@ export class StatsService {
     return filter;
   }
 
-  // Date du dernier calcul Gold (gold_languages n'a pas de date à lui)
   private async getLastUpdate(): Promise<Date | null> {
     const kpis = await this.kpisModel
-      .findOne()
+      .findOne({ type: 'kpis' })
       .sort({ updatedAt: -1 })
       .select('updatedAt')
       .lean();

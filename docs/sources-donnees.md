@@ -68,7 +68,7 @@ La clé API est conservée dans la variable d'environnement TMDB_API_KEY.
 
 Chaque observation correspond à un film identifié par son identifiant TMDB.
 
-Les données brutes sont stockées dans la collection movies_bronze
+Les données brutes sont stockées dans la collection bronze
 de la base bookmymovie dans MongoDB Atlas.
 
 Le mécanisme d'upsert permet d'insérer les nouveaux films et de
@@ -79,6 +79,7 @@ L'identifiant TMDB est utilisé comme identifiant unique (_id).
 Chaque document contient les champs suivants :
 
 - _id : identifiant TMDB du film.
+- type : sorte de document, toujours movie pour un film.
 - raw : données brutes récupérées depuis l'API.
 - fetchedAt : date et heure de récupération en UTC.
 - runId : identifiant de l'exécution, actuellement non renseigné.
@@ -88,7 +89,8 @@ Chaque document contient les champs suivants :
 - Objectif : au moins 100 000 films distincts.
 - Test de collecte : 100 films distincts, sans doublon.
 - Période des films collectés : 1990 à 2025.
-- Volume final dans MongoDB : 333 264 films distincts.
+- Volume dans MongoDB au 13 décembre 2026 : 333 305 films distincts dans bronze,
+  333 259 dans silver après nettoyage.
 
 Résultats de la dernière exécution :
 

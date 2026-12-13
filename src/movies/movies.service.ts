@@ -32,7 +32,7 @@ export class MoviesService {
         .lean(),
       this.movieModel.countDocuments(filter),
       this.movieModel
-        .findOne()
+        .findOne({ type: 'movie' })
         .sort({ updatedAt: -1 })
         .select('updatedAt')
         .lean(),
@@ -51,7 +51,9 @@ export class MoviesService {
   }
 
   async findOne(tmdbId: number) {
-    const movie = await this.movieModel.findById(tmdbId).lean();
+    const movie = await this.movieModel
+      .findOne({ _id: tmdbId, type: 'movie' })
+      .lean();
 
     if (!movie) {
       throw new NotFoundException(
@@ -63,7 +65,7 @@ export class MoviesService {
   }
 
   private buildFilter(query: QueryMoviesDto): Record<string, unknown> {
-    const filter: Record<string, unknown> = {};
+    const filter: Record<string, unknown> = { type: 'movie' };
 
     if (query.q) filter.$text = { $search: query.q };
     if (query.genre) filter.genres = query.genre;
@@ -85,7 +87,7 @@ export class MoviesService {
   }
 
   private toResponse(movie: Record<string, any>) {
-    const { _id, ...rest } = movie;
+    const { _id, type: _type, ...rest } = movie;
     return { tmdbId: _id, ...rest };
   }
 
@@ -96,6 +98,7 @@ export class MoviesService {
     try {
       const created = await this.movieModel.create({
         _id: tmdbId,
+        type: 'movie',
         ...rest,
         releaseDate: date,
         year: date ? date.getUTCFullYear() : null,
@@ -128,8 +131,8 @@ export class MoviesService {
     }
 
     const updated = await this.movieModel
-      .findByIdAndUpdate(
-        tmdbId,
+      .findOneAndUpdate(
+        { _id: tmdbId, type: 'movie' },
         { $set: changes },
         { returnDocument: 'after', runValidators: true },
       )
@@ -145,7 +148,10 @@ export class MoviesService {
   }
 
   async remove(tmdbId: number): Promise<void> {
-    const result = await this.movieModel.deleteOne({ _id: tmdbId });
+    const result = await this.movieModel.deleteOne({
+      _id: tmdbId,
+      type: 'movie',
+    });
 
     if (result.deletedCount === 0) {
       throw new NotFoundException(
