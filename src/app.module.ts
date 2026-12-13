@@ -38,8 +38,14 @@ import { WatchlistModule } from './watchlist/watchlist.module';
         PORT: Joi.number().port().default(3000),
 
         MONGODB_URI: Joi.string()
-          .uri({ scheme: ['mongodb', 'mongodb+srv'] })
-          .required(),
+          .pattern(/^mongodb(\+srv)?:\/\/\S+$/)
+          .required()
+          .messages({
+            'any.required': 'MONGODB_URI est obligatoire',
+            'string.empty': 'MONGODB_URI est obligatoire',
+            'string.pattern.base':
+              'MONGODB_URI doit commencer par mongodb:// ou mongodb+srv:// et ne contenir aucun espace',
+          }),
         JWT_SECRET: Joi.string().min(32).required(),
         JWT_EXPIRES_IN: Joi.string()
           .pattern(/^[1-9]\d*[smhd]$/)
