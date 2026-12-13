@@ -22,12 +22,11 @@ export class StatsService {
     private readonly popularityRatingModel: Model<GoldPopularityRating>,
   ) {}
 
-  // Indicateurs du tableau de bord (cartes en haut de page)
   async getKpis() {
     const kpis = await this.kpisModel
-      .findOne()
+      .findOne({ type: 'kpis' })
       .sort({ updatedAt: -1 })
-      .select('-_id')
+      .select('-_id -type')
       .lean();
 
     if (!kpis) {
@@ -39,42 +38,39 @@ export class StatsService {
     return kpis;
   }
 
-  // Questions 1 et 3 : genres les plus représentés / les mieux notés
   async getGenres(query: QueryGenreStatsDto) {
     const [data, updatedAt] = await Promise.all([
       this.genreModel
-        .find()
+        .find({ type: 'genre' })
         .sort({ [query.sortBy]: -1, genre: 1 })
-        .select('-_id')
+        .select('-_id -type')
         .lean(),
       this.getLastUpdate(),
     ]);
     return { data, updatedAt };
   }
 
-  // Question 2 : langues avec le plus de films bien notés
   async getLanguages(query: QueryLanguageStatsDto) {
     const { sortBy, limit, minMovies } = query;
 
     const [data, updatedAt] = await Promise.all([
       this.languageModel
-        .find({ movieCount: { $gte: minMovies } })
+        .find({ type: 'language', movieCount: { $gte: minMovies } })
         .sort({ [sortBy]: -1, language: 1 })
         .limit(limit)
-        .select('-_id')
+        .select('-_id -type')
         .lean(),
       this.getLastUpdate(),
     ]);
     return { data, updatedAt };
   }
 
-  // Question 4 : relation popularité / note (global ou pour un genre)
   async getPopularityRating(query: QueryPopularityRatingDto) {
     const genre = query.genre ?? null;
 
     const result = await this.popularityRatingModel
-      .findOne({ genre })
-      .select('-_id')
+      .findOne({ type: 'popularity_rating', genre })
+      .select('-_id -type')
       .lean();
 
     if (!result) {
@@ -88,10 +84,9 @@ export class StatsService {
     return result;
   }
 
-  // Date du dernier calcul Gold (gold_languages n'a pas de date à lui)
   private async getLastUpdate(): Promise<Date | null> {
     const kpis = await this.kpisModel
-      .findOne()
+      .findOne({ type: 'kpis' })
       .sort({ updatedAt: -1 })
       .select('updatedAt')
       .lean();

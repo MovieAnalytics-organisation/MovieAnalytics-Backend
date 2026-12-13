@@ -10,10 +10,7 @@ client = MongoClient(mongo_uri)
 db = client["bookmymovie"]
 
 silver = db["movies_silver"]
-gold_genres = db["gold_genres"]
-gold_languages = db["gold_languages"]
-gold_popularity_rating = db["gold_popularity_rating"]
-gold_kpis = db["gold_kpis"]
+gold = db["gold"]
 daily_lists_silver = db["daily_lists_silver"]
 
 films = list(silver.find())
@@ -40,13 +37,13 @@ for genre, nombre in distribution_genres.items():
         "movieCount": int(nombre)
     }
 
-    gold_genres.update_one(
-        {"genre": genre},
+    gold.update_one(
+        {"type": "genre", "genre": genre},
         {"$set": document},
         upsert=True
     )
 
-print("Nombre de genres dans Gold :", gold_genres.count_documents({}))
+print("Nombre de genres dans Gold :", gold.count_documents({"type": "genre"}))
 
 films_bien_notes = df[df["voteAverage"] >= 7]
 
@@ -78,13 +75,13 @@ for langue, total in total_langues.items():
         "percentage": pourcentage
     }
 
-    gold_languages.update_one(
-        {"language": langue},
+    gold.update_one(
+        {"type": "language", "language": langue},
         {"$set": document},
         upsert=True
     )
 
-print("Nombre de langues dans Gold :", gold_languages.count_documents({}))
+print("Nombre de langues dans Gold :", gold.count_documents({"type": "language"}))
 
 
 MIN_VOTES = 100
@@ -136,8 +133,8 @@ for genre, stats in notes_par_genre.iterrows():
         "updatedAt": datetime.now(timezone.utc)
     }
 
-    gold_genres.update_one(
-        {"genre": genre},
+    gold.update_one(
+        {"type": "genre", "genre": genre},
         {"$set": document},
         upsert=True
     )
@@ -242,8 +239,9 @@ def enregistrer_correlation(groupe, genre=None):
     }
 
 
-    gold_popularity_rating.update_one(
+    gold.update_one(
         {
+            "type": "popularity_rating",
             "genre": genre,
             "minVotes": MIN_VOTES_CORRELATION
         },
@@ -399,8 +397,8 @@ document_kpis = {
     "updatedAt": datetime.now(timezone.utc)
 }
 
-gold_kpis.update_one(
-    {},
+gold.update_one(
+    {"type": "kpis"},
     {"$set": document_kpis},
     upsert=True
 )

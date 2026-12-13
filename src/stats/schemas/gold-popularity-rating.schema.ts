@@ -37,11 +37,10 @@ export const PopularityRatingPointSchema = SchemaFactory.createForClass(
   PopularityRatingPoint,
 );
 
-// Collection écrite par le pipeline Python (#33)
-// Question 4 : relation entre la popularité et la note
-// Un document global (genre: null) et un document par genre
-@Schema({ collection: 'gold_popularity_rating', versionKey: false })
+@Schema({ versionKey: false })
 export class GoldPopularityRating {
+  type: 'popularity_rating';
+
   @Prop({ type: String, default: null })
   genre: string | null;
 
@@ -67,3 +66,8 @@ export type GoldPopularityRatingDocument =
 
 export const GoldPopularityRatingSchema =
   SchemaFactory.createForClass(GoldPopularityRating);
+
+GoldPopularityRatingSchema.index(
+  { type: 1, genre: 1, minVotes: 1 },
+  { unique: true, partialFilterExpression: { type: 'popularity_rating' } },
+);

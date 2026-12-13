@@ -63,9 +63,11 @@ function matchesField(
 
 function project(document: StoredDocument, projection: string): StoredDocument {
   if (projection.startsWith('-')) {
-    const excludedField = projection.slice(1);
+    const excludedFields = projection.split(' ').map((field) => field.slice(1));
     return Object.fromEntries(
-      Object.entries(document).filter(([field]) => field !== excludedField),
+      Object.entries(document).filter(
+        ([field]) => !excludedFields.includes(field),
+      ),
     );
   }
   return { _id: document._id, [projection]: document[projection] };

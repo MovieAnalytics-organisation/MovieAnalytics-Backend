@@ -16,6 +16,7 @@ import {
   GoldPopularityRating,
   GoldPopularityRatingSchema,
 } from '../../src/stats/schemas/gold-popularity-rating.schema';
+import { Gold, GoldSchema } from '../../src/stats/schemas/gold.schema';
 import { StatsModule } from '../../src/stats/stats.module';
 import {
   createSecurityTestApp,
@@ -103,26 +104,40 @@ describe('Statistiques : routes /stats', () => {
   beforeEach(async () => {
     const updatedAt = new Date(CALCULATED_AT);
     kpisModel = new InMemoryModel(GoldKpisSchema, [
-      { _id: 'kpis', ...KPIS, updatedAt },
+      { _id: 'kpis', type: 'kpis', ...KPIS, updatedAt },
     ]);
     genreModel = new InMemoryModel(GoldGenreSchema, [
-      { _id: 'genre-1', ...DRAMA, updatedAt },
-      { _id: 'genre-2', ...ANIMATION, updatedAt },
-      { _id: 'genre-3', ...ACTION, updatedAt },
+      { _id: 'genre-1', type: 'genre', ...DRAMA, updatedAt },
+      { _id: 'genre-2', type: 'genre', ...ANIMATION, updatedAt },
+      { _id: 'genre-3', type: 'genre', ...ACTION, updatedAt },
     ]);
     languageModel = new InMemoryModel(GoldLanguageSchema, [
-      { _id: 'language-1', ...ICELANDIC },
-      { _id: 'language-2', ...ENGLISH },
-      { _id: 'language-3', ...JAPANESE },
+      { _id: 'language-1', type: 'language', ...ICELANDIC },
+      { _id: 'language-2', type: 'language', ...ENGLISH },
+      { _id: 'language-3', type: 'language', ...JAPANESE },
     ]);
     popularityRatingModel = new InMemoryModel(GoldPopularityRatingSchema, [
-      { _id: 'correlation-1', ...DRAMA_CORRELATION, updatedAt },
-      { _id: 'correlation-2', ...GLOBAL_CORRELATION, updatedAt },
+      {
+        _id: 'correlation-1',
+        type: 'popularity_rating',
+        ...DRAMA_CORRELATION,
+        updatedAt,
+      },
+      {
+        _id: 'correlation-2',
+        type: 'popularity_rating',
+        ...GLOBAL_CORRELATION,
+        updatedAt,
+      },
     ]);
 
     testApp = await createSecurityTestApp(
       [StatsModule],
       [
+        {
+          provider: getModelToken(Gold.name),
+          useValue: new InMemoryModel(GoldSchema),
+        },
         { provider: getModelToken(GoldKpis.name), useValue: kpisModel },
         { provider: getModelToken(GoldGenre.name), useValue: genreModel },
         { provider: getModelToken(GoldLanguage.name), useValue: languageModel },

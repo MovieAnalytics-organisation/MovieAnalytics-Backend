@@ -10,16 +10,31 @@ import {
   GoldPopularityRating,
   GoldPopularityRatingSchema,
 } from './schemas/gold-popularity-rating.schema';
+import { Gold, GoldSchema } from './schemas/gold.schema';
 import { StatsController } from './stats.controller';
 import { StatsService } from './stats.service';
 
 @Module({
   imports: [
     MongooseModule.forFeature([
-      { name: GoldKpis.name, schema: GoldKpisSchema },
-      { name: GoldGenre.name, schema: GoldGenreSchema },
-      { name: GoldLanguage.name, schema: GoldLanguageSchema },
-      { name: GoldPopularityRating.name, schema: GoldPopularityRatingSchema },
+      {
+        name: Gold.name,
+        schema: GoldSchema,
+        discriminators: [
+          { name: GoldKpis.name, schema: GoldKpisSchema, value: 'kpis' },
+          { name: GoldGenre.name, schema: GoldGenreSchema, value: 'genre' },
+          {
+            name: GoldLanguage.name,
+            schema: GoldLanguageSchema,
+            value: 'language',
+          },
+          {
+            name: GoldPopularityRating.name,
+            schema: GoldPopularityRatingSchema,
+            value: 'popularity_rating',
+          },
+        ],
+      },
     ]),
   ],
   controllers: [StatsController],

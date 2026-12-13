@@ -1,4 +1,3 @@
-
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
@@ -18,9 +17,10 @@ export class GoldKpisParameters {
 export const GoldKpisParametersSchema =
   SchemaFactory.createForClass(GoldKpisParameters);
 
-// Collection écrite par le pipeline Python (#34) : l'API ne fait que la lire
-@Schema({ collection: 'gold_kpis', versionKey: false })
+@Schema({ versionKey: false })
 export class GoldKpis {
+  type: 'kpis';
+
   @Prop({ type: Number, default: 0 })
   totalMovies: number;
 
@@ -55,3 +55,8 @@ export class GoldKpis {
 export type GoldKpisDocument = HydratedDocument<GoldKpis>;
 
 export const GoldKpisSchema = SchemaFactory.createForClass(GoldKpis);
+
+GoldKpisSchema.index(
+  { type: 1 },
+  { unique: true, partialFilterExpression: { type: 'kpis' } },
+);
