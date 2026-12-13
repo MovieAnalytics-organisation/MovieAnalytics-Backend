@@ -1,6 +1,11 @@
 import { getModelToken } from '@nestjs/mongoose';
 import request from 'supertest';
 import {
+  MovieSilver,
+  MovieSilverSchema,
+} from '../../src/movies/schemas/movie-silver.schema';
+import { Silver, SilverSchema } from '../../src/movies/schemas/silver.schema';
+import {
   GoldGenre,
   GoldGenreSchema,
 } from '../../src/stats/schemas/gold-genre.schema';
@@ -100,6 +105,8 @@ describe('Statistiques : routes /stats', () => {
   let genreModel: InMemoryModel;
   let languageModel: InMemoryModel;
   let popularityRatingModel: InMemoryModel;
+  let aggregate: jest.Mock;
+  let countDocuments: jest.Mock;
 
   beforeEach(async () => {
     const updatedAt = new Date(CALCULATED_AT);
@@ -131,12 +138,26 @@ describe('Statistiques : routes /stats', () => {
       },
     ]);
 
+    aggregate = jest.fn().mockResolvedValue([]);
+    countDocuments = jest.fn().mockResolvedValue(12);
+
     testApp = await createSecurityTestApp(
       [StatsModule],
       [
         {
           provider: getModelToken(Gold.name),
           useValue: new InMemoryModel(GoldSchema),
+        },
+        {
+          provider: getModelToken(Silver.name),
+          useValue: new InMemoryModel(SilverSchema),
+        },
+        {
+          provider: getModelToken(MovieSilver.name),
+          useValue: Object.assign(new InMemoryModel(MovieSilverSchema), {
+            aggregate,
+            countDocuments,
+          }),
         },
         { provider: getModelToken(GoldKpis.name), useValue: kpisModel },
         { provider: getModelToken(GoldGenre.name), useValue: genreModel },
@@ -285,6 +306,50 @@ describe('Statistiques : routes /stats', () => {
       expect(response.body.detail).toBe(
         'Les données popularité/note ne sont pas encore calculées. Lancez le pipeline.',
       );
+    });
+  });
+
+  describe('avec les filtres du tableau de bord', () => {
+    it.each(['kpis', 'genres', 'languages', 'popularity-rating'])(
+      'lit seulement les films de silver pour /stats/%s',
+      async (path) => {
+        const response = await getStats(path, {
+          genre: 'Drame',
+          language: 'fr',
+        });
+
+        expect(response.status).toBe(200);
+        expect(aggregate).toHaveBeenCalled();
+        for (const [pipeline] of aggregate.mock.calls) {
+          expect(pipeline[0]).toEqual({
+            $match: { type: 'movie', genres: 'Drame', language: 'fr' },
+          });
+        }
+      },
+    );
+
+    it('recalcule les indicateurs pour les langues assez représentées', async () => {
+      languageModel.documents.push({
+        _id: 'genre-4',
+        type: 'genre',
+        language: 'xx',
+        movieCount: 5000,
+      });
+      aggregate.mockResolvedValue([{ ratedMovies: 4, averageRating: 6.456 }]);
+
+      const response = await getStats('kpis', { minMovies: 300 });
+
+      expect(countDocuments).toHaveBeenCalledWith({
+        type: 'movie',
+        language: { $in: ['en', 'ja'] },
+      });
+      expect(response.body).toEqual({
+        ...KPIS,
+        totalMovies: 12,
+        ratedMovies: 4,
+        averageRating: 6.46,
+        updatedAt: CALCULATED_AT,
+      });
     });
   });
 

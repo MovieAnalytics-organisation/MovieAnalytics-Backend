@@ -15,7 +15,20 @@ silver = db["silver"]
 
 TAILLE_LOT = 1000
 
-films = list(bronze.find({"type": "movie"}))
+mode = os.getenv("PIPELINE_MODE", "full")
+run_id = os.getenv("PIPELINE_RUN_ID")
+
+if mode == "quick":
+    if run_id is None:
+        raise Exception("Identifiant de collecte manquant")
+
+    films = list(bronze.find({"type": "movie", "runId": run_id}))
+else:
+    films = list(bronze.find({"type": "movie"}))
+
+
+if len(films) == 0:
+    raise Exception("Aucun film à traiter")
 
 df = pd.DataFrame([film["raw"] for film in films])
 

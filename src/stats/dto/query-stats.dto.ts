@@ -10,12 +10,45 @@ import {
   Min,
 } from 'class-validator';
 
+// ----- GET /stats/kpis -----
+
+export class QueryKpisDto {
+  @ApiPropertyOptional({
+    description: 'Genre du film',
+    example: 'Action',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  genre?: string;
+
+  @ApiPropertyOptional({
+    description: 'Langue originale du film',
+    example: 'fr',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  language?: string;
+
+  @ApiPropertyOptional({
+    description: 'Nombre minimal de films par langue',
+    example: 100,
+    default: 0,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  minMovies: number = 0;
+}
+
 // ----- GET /stats/genres -----
 
 export const GENRE_SORT_FIELDS = ['averageRating', 'movieCount'] as const;
 export type GenreSortField = (typeof GENRE_SORT_FIELDS)[number];
 
-export class QueryGenreStatsDto {
+export class QueryGenreStatsDto extends QueryKpisDto {
   @ApiPropertyOptional({
     description:
       'Tri décroissant : averageRating (genres les mieux notés) ou movieCount (genres les plus représentés)',
@@ -36,7 +69,7 @@ export const LANGUAGE_SORT_FIELDS = [
 ] as const;
 export type LanguageSortField = (typeof LANGUAGE_SORT_FIELDS)[number];
 
-export class QueryLanguageStatsDto {
+export class QueryLanguageStatsDto extends QueryKpisDto {
   @ApiPropertyOptional({
     description:
       'Tri décroissant : wellRatedCount (nombre de films bien notés), percentage (part de films bien notés) ou movieCount',
@@ -60,31 +93,8 @@ export class QueryLanguageStatsDto {
   @Min(1)
   @Max(200)
   limit: number = 10;
-
-  @ApiPropertyOptional({
-    description:
-      'Nombre minimal de films pour qu’une langue soit retenue (évite les langues avec 1 seul film à 100 %)',
-    example: 100,
-    minimum: 0,
-    default: 0,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  minMovies: number = 0;
 }
 
 // ----- GET /stats/popularity-rating -----
 
-export class QueryPopularityRatingDto {
-  @ApiPropertyOptional({
-    description:
-      'Genre (ex. « Drame »). Sans ce paramètre, la corrélation porte sur tous les films.',
-    example: 'Drame',
-  })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  genre?: string;
-}
+export class QueryPopularityRatingDto extends QueryKpisDto {}

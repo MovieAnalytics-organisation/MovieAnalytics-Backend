@@ -13,9 +13,11 @@ import {
 import { Gold, GoldSchema } from './schemas/gold.schema';
 import { StatsController } from './stats.controller';
 import { StatsService } from './stats.service';
+import { MoviesModule } from '../movies/movies.module';
 
 @Module({
   imports: [
+    MoviesModule,
     MongooseModule.forFeature([
       {
         name: Gold.name,

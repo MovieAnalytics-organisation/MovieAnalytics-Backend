@@ -18,7 +18,7 @@ export class PythonExecutionService {
   );
 
   // Lancer le pipeline Python
-  executer(): Promise<ResultatPython> {
+  executer(mode: string = 'full', runId: string = ''): Promise<ResultatPython> {
 
     // Interpréteur Python
     const python = process.env.PYTHON_BIN || 'python3';
@@ -42,10 +42,15 @@ export class PythonExecutionService {
 
     return new Promise<ResultatPython>((terminer) => {
 
-      // Exécuter le programme Python
+      const environnement = Object.assign({}, process.env);
+
+      environnement.PIPELINE_MODE = mode;
+      environnement.PIPELINE_RUN_ID = runId;
+      environnement.PYTHONIOENCODING = 'utf-8';
+
       const processus = spawn(python, [chemin], {
         cwd: process.cwd(),
-        env: process.env,
+        env: environnement,
         shell: false,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
