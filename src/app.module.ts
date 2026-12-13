@@ -23,7 +23,6 @@ import { MoviesModule } from './movies/movies.module';
 import { PipelineModule } from './pipeline/pipeline.module';
 import { StatsModule } from './stats/stats.module';
 import { UsersModule } from './users/users.module';
-import { WatchlistModule } from './watchlist/watchlist.module';
 
 @Module({
   imports: [
@@ -118,7 +117,6 @@ import { WatchlistModule } from './watchlist/watchlist.module';
     StatsModule,
     UsersModule,
     AuthModule,
-    WatchlistModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
