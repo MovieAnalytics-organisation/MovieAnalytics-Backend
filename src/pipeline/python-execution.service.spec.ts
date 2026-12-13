@@ -27,7 +27,7 @@ describe('PythonExecutionService', () => {
     it('doit exécuter le script Python avec succès', async () => {
 
         // Utiliser le script de test
-        process.env.PYTHON_BIN = 'python3';
+        process.env.PYTHON_BIN = process.env.PYTHON_BIN ?? 'python3';
         process.env.PIPELINE_SCRIPT = 'pipeline/test_run.py';
 
         // Lancer Python depuis NestJS

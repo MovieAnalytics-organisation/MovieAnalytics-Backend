@@ -56,4 +56,27 @@ export class AdminPipelineController {
   startRun(): Promise<PipelineRunStartedDto> {
     return this.pipelineService.startManualRun();
   }
+
+  @Post('run/quick')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @ApiOperation({ summary: 'Lancer une collecte rapide' })
+  @ApiAcceptedResponse({
+    description: 'Collecte rapide lancée.',
+    type: PipelineRunStartedDto,
+  })
+  @ApiUnauthorizedResponse({
+    description: 'Jeton invalide ou manquant.',
+    type: ProblemDetailsDto,
+  })
+  @ApiForbiddenResponse({
+    description: 'Réservé au rôle admin.',
+    type: ProblemDetailsDto,
+  })
+  @ApiConflictResponse({
+    description: PIPELINE_ALREADY_RUNNING_MESSAGE,
+    type: ProblemDetailsDto,
+  })
+  startQuickRun(): Promise<PipelineRunStartedDto> {
+    return this.pipelineService.startManualRun('quick');
+  }
 }

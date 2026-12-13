@@ -13,7 +13,20 @@ db = client["bookmymovie"]
 bronze = db["movies_bronze"]
 silver = db["movies_silver"]
 
-films = list(bronze.find())
+mode = os.getenv("PIPELINE_MODE", "full")
+run_id = os.getenv("PIPELINE_RUN_ID")
+
+if mode == "quick":
+    if run_id is None:
+        raise Exception("Identifiant de collecte manquant")
+
+    films = list(bronze.find({"runId": run_id}))
+else:
+    films = list(bronze.find())
+
+
+if len(films) == 0:
+    raise Exception("Aucun film à traiter")
 
 df = pd.DataFrame([film["raw"] for film in films])
 
