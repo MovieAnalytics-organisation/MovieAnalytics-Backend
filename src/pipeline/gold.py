@@ -9,11 +9,10 @@ mongo_uri = os.getenv("MONGODB_URI")
 client = MongoClient(mongo_uri)
 db = client["bookmymovie"]
 
-silver = db["movies_silver"]
+silver = db["silver"]
 gold = db["gold"]
-daily_lists_silver = db["daily_lists_silver"]
 
-films = list(silver.find())
+films = list(silver.find({"type": "movie"}))
 
 df = pd.DataFrame(films)
 
@@ -364,15 +363,15 @@ else:
     top_rated_language = None
 
 
-derniere_liste = daily_lists_silver.find_one(
-    {"list": "now_playing"},
+derniere_liste = silver.find_one(
+    {"type": "now_playing"},
     sort=[("date", -1)]
 )
 
 if derniere_liste:
     date_liste = derniere_liste["date"]
-    now_playing_count = daily_lists_silver.count_documents({
-        "list": "now_playing",
+    now_playing_count = silver.count_documents({
+        "type": "now_playing",
         "date": date_liste
     })
 else:

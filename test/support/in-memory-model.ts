@@ -135,11 +135,16 @@ export class InMemoryModel {
   constructor(
     schema: Schema,
     readonly documents: StoredDocument[] = [],
+    discriminator?: { baseSchema: Schema; type: string },
   ) {
     const mongoose = new Mongoose();
     mongoose.set('autoCreate', false);
     mongoose.set('autoIndex', false);
-    this.documentModel = mongoose.model('InMemory', schema);
+    this.documentModel = discriminator
+      ? mongoose
+          .model('InMemoryBase', discriminator.baseSchema)
+          .discriminator('InMemory', schema, discriminator.type)
+      : mongoose.model('InMemory', schema);
   }
 
   find(filter: Filter = {}) {
@@ -153,15 +158,11 @@ export class InMemoryModel {
     );
   }
 
-  findById(id: unknown) {
-    return this.findOne({ _id: id });
-  }
-
-  findByIdAndUpdate(id: unknown, update: { $set: StoredDocument }) {
-    for (const document of this.filterBy({ _id: id })) {
+  findOneAndUpdate(filter: Filter, update: { $set: StoredDocument }) {
+    for (const document of this.filterBy(filter).slice(0, 1)) {
       Object.assign(document, update.$set);
     }
-    return this.findById(id);
+    return this.findOne(filter);
   }
 
   countDocuments(filter: Filter = {}): Promise<number> {

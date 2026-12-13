@@ -10,10 +10,10 @@ mongo_uri = os.getenv("MONGODB_URI")
 client = MongoClient(mongo_uri)
 db = client["bookmymovie"]
 
-bronze = db["movies_bronze"]
-silver = db["movies_silver"]
+bronze = db["bronze"]
+silver = db["silver"]
 
-films = list(bronze.find())
+films = list(bronze.find({"type": "movie"}))
 
 df = pd.DataFrame([film["raw"] for film in films])
 
@@ -68,6 +68,7 @@ df["genres"] = df["genre_ids"].apply(convertir_genres)
 for film in df.to_dict("records"):
     document = {
         "_id": film["id"],
+        "type": "movie",
         "title": film["title"],
         "releaseDate": None if pd.isna(film["release_date"]) else film["release_date"],
         "year": None if pd.isna(film["year"]) else film["year"],
@@ -82,9 +83,9 @@ for film in df.to_dict("records"):
     }
 
     silver.update_one(
-        {"_id": film["id"]},
+        {"_id": film["id"], "type": "movie"},
         {"$set": document},
         upsert=True
     )
 
-print("Nombre de films dans Silver :", silver.count_documents({}))
+print("Nombre de films dans Silver :", silver.count_documents({"type": "movie"}))

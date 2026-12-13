@@ -9,7 +9,7 @@ mongo_uri = os.getenv("MONGODB_URI")
 
 client = MongoClient(mongo_uri)
 db = client["bookmymovie"]
-collection = db["movies_bronze"]
+collection = db["bronze"]
 
 url = "https://api.themoviedb.org/3/discover/movie"
 
@@ -39,13 +39,14 @@ for year in range(1990, 2026):
             films.extend(data["results"])
             for film in data["results"]:
                 document = {
+                    "type": "movie",
                     "raw": film,
                     "fetchedAt": datetime.now(timezone.utc),
                     "runId": None
                 }
 
                 collection.update_one(
-                    {"_id": film["id"]},
+                    {"_id": film["id"], "type": "movie"},
                     {"$set": document},
                     upsert=True
                 )
@@ -74,4 +75,4 @@ film_ids = set(film["id"] for film in films)
 
 print("Nombre de films distincts :", len(film_ids))
 print("Nombre de doublons :", len(films) - len(film_ids))
-print("Nombre de films dans MongoDB :", collection.count_documents({}))
+print("Nombre de films dans MongoDB :", collection.count_documents({"type": "movie"}))

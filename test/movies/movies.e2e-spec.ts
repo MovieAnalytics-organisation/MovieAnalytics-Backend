@@ -5,6 +5,7 @@ import {
   MovieSilver,
   MovieSilverSchema,
 } from '../../src/movies/schemas/movie-silver.schema';
+import { Silver, SilverSchema } from '../../src/movies/schemas/silver.schema';
 import {
   createSecurityTestApp,
   SecurityTestApp,
@@ -20,6 +21,7 @@ function silverMovies(): StoredDocument[] {
   return [
     {
       _id: 10,
+      type: 'movie',
       title: 'Le Fabuleux Voyage',
       releaseDate: new Date('2001-04-25T00:00:00.000Z'),
       year: 2001,
@@ -34,6 +36,7 @@ function silverMovies(): StoredDocument[] {
     },
     {
       _id: 20,
+      type: 'movie',
       title: 'Iron Man',
       releaseDate: new Date('2008-04-30T00:00:00.000Z'),
       year: 2008,
@@ -48,6 +51,7 @@ function silverMovies(): StoredDocument[] {
     },
     {
       _id: 30,
+      type: 'movie',
       title: 'Iron Sky',
       releaseDate: new Date('2012-04-04T00:00:00.000Z'),
       year: 2012,
@@ -62,6 +66,7 @@ function silverMovies(): StoredDocument[] {
     },
     {
       _id: 40,
+      type: 'movie',
       title: 'Film sans date',
       releaseDate: null,
       year: null,
@@ -84,10 +89,19 @@ describe('Films : routes /movies', () => {
   let userToken: string;
 
   beforeEach(async () => {
-    movieModel = new InMemoryModel(MovieSilverSchema, silverMovies());
+    movieModel = new InMemoryModel(MovieSilverSchema, silverMovies(), {
+      baseSchema: SilverSchema,
+      type: 'movie',
+    });
     testApp = await createSecurityTestApp(
       [MoviesModule],
-      [{ provider: getModelToken(MovieSilver.name), useValue: movieModel }],
+      [
+        {
+          provider: getModelToken(Silver.name),
+          useValue: new InMemoryModel(SilverSchema),
+        },
+        { provider: getModelToken(MovieSilver.name), useValue: movieModel },
+      ],
     );
     const admin = await testApp.userModel.addUser('admin@exemple.com', 'admin');
     const user = await testApp.userModel.addUser('user@exemple.com', 'user');
