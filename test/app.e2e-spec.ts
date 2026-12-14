@@ -1,25 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { App } from 'supertest/types';
-import { AppModule } from './../src/app.module';
-import { configureApp } from './../src/configure-app';
+import {
+  createSecurityTestApp,
+  SecurityTestApp,
+} from './security/security-test-app';
 
 describe('Application (e2e)', () => {
-  let app: INestApplication<App>;
+  let testApp: SecurityTestApp;
 
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-
-    app = moduleFixture.createNestApplication();
-    configureApp(app);
-    await app.init();
+  beforeAll(async () => {
+    testApp = await createSecurityTestApp();
   });
 
   it('/api/v1/health (GET)', async () => {
-    const response = await request(app.getHttpServer())
+    const response = await request(testApp.app.getHttpServer())
       .get('/api/v1/health')
       .expect(200);
 
@@ -27,7 +20,7 @@ describe('Application (e2e)', () => {
     expect(response.body.service).toBe('bookmymovie-api');
   });
 
-  afterEach(async () => {
-    await app.close();
+  afterAll(async () => {
+    await testApp.app.close();
   });
 });

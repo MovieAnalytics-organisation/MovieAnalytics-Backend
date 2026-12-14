@@ -2,8 +2,10 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import { PipelineRun } from '../../pipeline/schemas/pipeline-run.schema';
 
-@Schema({ collection: 'movies_bronze', versionKey: false })
+@Schema({ versionKey: false })
 export class MovieBronze {
+  type: 'movie';
+
   @Prop({ type: Number, required: true })
   _id: number;
 
@@ -21,5 +23,11 @@ export type MovieBronzeDocument = HydratedDocument<MovieBronze>;
 
 export const MovieBronzeSchema = SchemaFactory.createForClass(MovieBronze);
 
-MovieBronzeSchema.index({ runId: 1 });
-MovieBronzeSchema.index({ fetchedAt: -1 });
+MovieBronzeSchema.index(
+  { runId: 1 },
+  { partialFilterExpression: { type: 'movie' } },
+);
+MovieBronzeSchema.index(
+  { fetchedAt: -1 },
+  { partialFilterExpression: { type: 'movie' } },
+);

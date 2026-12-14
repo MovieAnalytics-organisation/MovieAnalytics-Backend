@@ -6,17 +6,17 @@
 
 ## Contexte et démarche
 
-Le projet analyse des films conservés dans MongoDB selon le processus Bronze → Silver → Gold. Les analyses ci-dessous utilisent les films nettoyés de la collection `movies_silver`, traités avec **pandas** et **NumPy**, puis préparés pour le tableau de bord.
+Le projet analyse des films conservés dans MongoDB selon le processus Bronze → Silver → Gold. Les analyses ci-dessous utilisent les films nettoyés de la collection `silver` (documents de type `movie`), traités avec **pandas** et **NumPy**, puis préparés pour le tableau de bord.
 
-Lors de l'exécution observée, la collection Silver contenait **333 264 films**. Les quatre questions sont définies dans `docs/contrat-api.md`. **Q1 et Q3** sont résumées avec leurs méthodes, résultats et limites ; **Q2 et Q4** sont développées plus en détail pour répondre à la section 3.4 de l'énoncé.
+Lors de l'exécution observée, la collection Silver contenait **333 264 films**. Depuis, 5 films sans titre ont été supprimés : elle en contient **333 259** au 13 décembre 2026. Les quatre questions sont définies dans `docs/contrat-api.md`. **Q1 et Q3** sont résumées avec leurs méthodes, résultats et limites ; **Q2 et Q4** sont développées plus en détail pour répondre à la section 3.4 de l'énoncé.
 
 ## Q1 — Quels genres de films sont les plus représentés ?
 
 ### Objectif, données et méthode
 
-L'objectif est d'identifier les genres les plus fréquents dans le catalogue, afin d'aider l'utilisateur à comprendre l'offre de films et à décider quels genres explorer. L'analyse utilise la collection `movies_silver`, principalement le champ `genres` (liste de genres par film).
+L'objectif est d'identifier les genres les plus fréquents dans le catalogue, afin d'aider l'utilisateur à comprendre l'offre de films et à décider quels genres explorer. L'analyse utilise les films de la collection `silver`, principalement le champ `genres` (liste de genres par film).
 
-Avec **pandas**, le pipeline parcourt les listes de genres de chaque film, construit une `Series`, puis applique **`value_counts()`** pour compter les occurrences par genre. Chaque résultat est enregistré dans `gold_genres` sous les champs `genre` et `movieCount`. La proportion d'un genre dans le catalogue peut être calculée par `movieCount / totalMovies`.
+Avec **pandas**, le pipeline parcourt les listes de genres de chaque film, construit une `Series`, puis applique **`value_counts()`** pour compter les occurrences par genre. Chaque résultat est enregistré dans la collection `gold` (type `genre`) sous les champs `genre` et `movieCount`. La proportion d'un genre dans le catalogue peut être calculée par `movieCount / totalMovies`.
 
 ### Résultats observés
 
@@ -49,7 +49,7 @@ L'utilisateur peut ainsi distinguer une langue offrant beaucoup de choix d'une l
 
 ### 2. Données utilisées
 
-Collection source : `movies_silver`.
+Source : les films (`type: "movie"`) de la collection `silver`.
 
 Champs : `language` (langue originale), `voteAverage` (note moyenne sur 10), `voteCount` (nombre de votes).
 
@@ -91,7 +91,7 @@ L'anglais possède le plus **grand nombre** de films bien notés parmi ces langu
 - **Petits effectifs :** classer toutes les langues uniquement par proportion peut donner 100 % à une langue représentée par un ou deux films. Dans les résultats initiaux, `mn` obtenait 100 % avec seulement **2 films admissibles**.
 - **Sélection des 10 langues :** ce choix évite les très petits effectifs dans le KPI, mais exclut des langues moins représentées qui pourraient avoir de bons résultats. Il ne faut pas interpréter le résultat comme « la meilleure langue du monde ».
 - **Biais des votes :** les notes TMDB reflètent les personnes qui votent sur la plateforme, et non l'ensemble du public. Le seuil de 100 votes augmente la quantité d'information par film, sans supprimer ce biais.
-- **Divergence technique à corriger :** le calcul Q2 antérieur de `gold_languages` utilise encore **50 votes** et divise les films bien notés par l'ensemble du catalogue de chaque langue. Il **ne correspond pas encore** au calcul Q2 par défaut défini dans le contrat (`minVotes = 100`, dénominateur = films admissibles). Les chiffres ci-dessus proviennent du **KPI de l'issue #34** ; ils ne doivent pas être présentés comme la sortie actuelle de l'endpoint Q2 tant que ce point n'est pas harmonisé.
+- **Divergence technique à corriger :** le calcul Q2 antérieur des documents `language` de `gold` utilise encore **50 votes** et divise les films bien notés par l'ensemble du catalogue de chaque langue. Il **ne correspond pas encore** au calcul Q2 par défaut défini dans le contrat (`minVotes = 100`, dénominateur = films admissibles). Les chiffres ci-dessus proviennent du **KPI de l'issue #34** ; ils ne doivent pas être présentés comme la sortie actuelle de l'endpoint Q2 tant que ce point n'est pas harmonisé.
 
 **Conclusion :** la proportion est utile pour comparer des langues de tailles différentes, mais le résultat dépend du seuil de votes et des langues incluses. Pour le tableau de bord Q2, il convient d'afficher à la fois les nombres, les proportions et les seuils appliqués.
 
@@ -99,9 +99,9 @@ L'anglais possède le plus **grand nombre** de films bien notés parmi ces langu
 
 ### Objectif, données et méthode
 
-Cette question aide l'utilisateur à comparer l'évaluation des films selon leur genre, au lieu de ne regarder que leur nombre. Elle utilise `movies_silver` et les champs `genres`, `voteAverage`, `voteCount` et `popularity`.
+Cette question aide l'utilisateur à comparer l'évaluation des films selon leur genre, au lieu de ne regarder que leur nombre. Elle utilise les films de la collection `silver` et les champs `genres`, `voteAverage`, `voteCount` et `popularity`.
 
-Le pipeline convertit les champs numériques avec **pandas**, écarte les notes et nombres de votes manquants et ne conserve que les films ayant **au moins 100 votes** (`minVotes = 100`). Il utilise ensuite `explode("genres")` et `groupby("genres").agg(...)` pour calculer la **note moyenne**, la **médiane**, le **nombre de films admissibles**, le **nombre total de votes** et la **popularité moyenne** de chaque genre. Les résultats sont mis à jour dans `gold_genres`.
+Le pipeline convertit les champs numériques avec **pandas**, écarte les notes et nombres de votes manquants et ne conserve que les films ayant **au moins 100 votes** (`minVotes = 100`). Il utilise ensuite `explode("genres")` et `groupby("genres").agg(...)` pour calculer la **note moyenne**, la **médiane**, le **nombre de films admissibles**, le **nombre total de votes** et la **popularité moyenne** de chaque genre. Les résultats sont mis à jour dans la collection `gold` (type `genre`).
 
 ### Résultats observés
 
@@ -135,7 +135,7 @@ Cette question cherche à déterminer si les films plus populaires sur TMDB ont 
 
 ### 2. Données utilisées
 
-Collection source : `movies_silver`.
+Source : les films (`type: "movie"`) de la collection `silver`.
 
 Champs : `_id` (identifiant TMDB), `title`, `genres`, `voteAverage`, `voteCount`, `popularity`.
 
@@ -186,12 +186,12 @@ Les coefficients varient selon les genres. Par exemple, la relation mesurée est
 
 ## Lien avec le tableau de bord et le contrat API
 
-| Question | Résultat Gold | Route prévue | Visualisation |
+| Question | Résultat dans `gold` (`type`) | Route prévue | Visualisation |
 | --- | --- | --- | --- |
-| Q1 | `gold_genres` | `GET /analytics/genre-distribution` | Barres de distribution des genres |
-| Q2 | `gold_languages` (à harmoniser avec le seuil de 100 votes) et KPI `gold_kpis` | `GET /analytics/top-rated-languages` | Barres par langue montrant nombre et proportion |
-| Q3 | `gold_genres` (moyenne, médiane et effectif) | `GET /analytics/genre-ratings` | Barres des notes moyennes par genre |
-| Q4 | `gold_popularity_rating` | `GET /analytics/popularity-rating` | Nuage de points popularité/note, avec coefficients de corrélation |
+| Q1 | `genre` | `GET /analytics/genre-distribution` | Barres de distribution des genres |
+| Q2 | `language` (à harmoniser avec le seuil de 100 votes) et `kpis` | `GET /analytics/top-rated-languages` | Barres par langue montrant nombre et proportion |
+| Q3 | `genre` (moyenne, médiane et effectif) | `GET /analytics/genre-ratings` | Barres des notes moyennes par genre |
+| Q4 | `popularity_rating` | `GET /analytics/popularity-rating` | Nuage de points popularité/note, avec coefficients de corrélation |
 
 Les informations concernant les seuils et la date de mise à jour doivent être transmises au client conformément au contrat API. Les analyses sont produites par le pipeline, sans dépendre de l'exécution manuelle d'un notebook.
 

@@ -30,6 +30,7 @@ interface StoredUser {
   email: string;
   passwordHash: string;
   role: Role;
+  movieIds: number[];
   createdAt: Date;
 }
 
@@ -43,7 +44,9 @@ function withoutPasswordHash(user: StoredUser): PublicUser {
 export class InMemoryUserModel {
   readonly users: StoredUser[] = [];
 
-  create(data: Omit<StoredUser, 'id' | 'createdAt'>): Promise<PublicUser> {
+  create(
+    data: Omit<StoredUser, 'id' | 'movieIds' | 'createdAt'>,
+  ): Promise<PublicUser> {
     if (this.users.some((user) => user.email === data.email)) {
       return Promise.reject(
         Object.assign(new Error('E11000 duplicate key error'), {
@@ -54,6 +57,7 @@ export class InMemoryUserModel {
 
     const user: StoredUser = {
       id: new Types.ObjectId().toHexString(),
+      movieIds: [],
       createdAt: new Date(),
       ...data,
     };
@@ -92,6 +96,7 @@ export class InMemoryUserModel {
       email,
       passwordHash: await hash(TEST_PASSWORD, TEST_BCRYPT_COST),
       role,
+      movieIds: [],
       createdAt: new Date(),
     };
     this.users.push(user);

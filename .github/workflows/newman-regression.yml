@@ -1,0 +1,51 @@
+name: Régression API Newman
+
+on:
+  push:
+    branches: [feature/newman-regression-tests, sprint-2]
+  pull_request:
+    branches: [sprint-2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27018:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:regression:install
+      - run: npm run build
+      - run: cp .env.test.example .env.test
+      - run: npm run seed:test
+      - name: Démarrer le serveur de test et exécuter Newman
+        run: |
+          npm run start:test > test-server.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; cat test-server.log' EXIT
+          for i in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:3100/api/v1/health; then
+              npm run test:regression
+              exit $?
+            fi
+            sleep 1
+          done
+          echo "Le serveur de test ne répond pas."
+          exit 1

@@ -1,9 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
-// Collection écrite par le pipeline Python (#30 et #32) : une ligne par genre
-@Schema({ collection: 'gold_genres', versionKey: false })
+@Schema({ versionKey: false })
 export class GoldGenre {
+  type: 'genre';
+
   @Prop({ type: String, required: true })
   genre: string;
 
@@ -37,3 +38,8 @@ export class GoldGenre {
 export type GoldGenreDocument = HydratedDocument<GoldGenre>;
 
 export const GoldGenreSchema = SchemaFactory.createForClass(GoldGenre);
+
+GoldGenreSchema.index(
+  { type: 1, genre: 1 },
+  { unique: true, partialFilterExpression: { type: 'genre' } },
+);

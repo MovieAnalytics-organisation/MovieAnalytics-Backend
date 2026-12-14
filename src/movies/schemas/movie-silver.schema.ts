@@ -1,8 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
-@Schema({ collection: 'movies_silver', versionKey: false })
+@Schema({ versionKey: false })
 export class MovieSilver {
+  type: 'movie';
+
   @Prop({ type: Number, required: true })
   _id: number;
 
@@ -74,14 +76,35 @@ export type MovieSilverDocument = HydratedDocument<MovieSilver>;
 
 export const MovieSilverSchema = SchemaFactory.createForClass(MovieSilver);
 
-MovieSilverSchema.index({ genres: 1 });
-MovieSilverSchema.index({ year: 1 });
-MovieSilverSchema.index({ language: 1 });
-MovieSilverSchema.index({ voteAverage: -1 });
-MovieSilverSchema.index({ voteCount: -1 });
-MovieSilverSchema.index({ popularity: -1 });
-MovieSilverSchema.index({ releaseDate: -1 });
-MovieSilverSchema.index({ title: 'text' }, {
-  default_language: 'none',
-  language_override: 'searchLanguage'
-});
+const moviesOnly = { type: 'movie' };
+
+MovieSilverSchema.index({ genres: 1 }, { partialFilterExpression: moviesOnly });
+MovieSilverSchema.index({ year: 1 }, { partialFilterExpression: moviesOnly });
+MovieSilverSchema.index(
+  { language: 1 },
+  { partialFilterExpression: moviesOnly },
+);
+MovieSilverSchema.index(
+  { voteAverage: -1 },
+  { partialFilterExpression: moviesOnly },
+);
+MovieSilverSchema.index(
+  { voteCount: -1 },
+  { partialFilterExpression: moviesOnly },
+);
+MovieSilverSchema.index(
+  { popularity: -1 },
+  { partialFilterExpression: moviesOnly },
+);
+MovieSilverSchema.index(
+  { releaseDate: -1 },
+  { partialFilterExpression: moviesOnly },
+);
+MovieSilverSchema.index(
+  { title: 'text' },
+  {
+    default_language: 'none',
+    language_override: 'searchLanguage',
+    partialFilterExpression: moviesOnly,
+  },
+);
