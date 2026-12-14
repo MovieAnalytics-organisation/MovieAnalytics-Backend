@@ -4,6 +4,8 @@ import { HydratedDocument } from 'mongoose';
 export const ROLES = ['user', 'admin'] as const;
 export type Role = (typeof ROLES)[number];
 
+export const MAX_SAVED_MOVIES = 500;
+
 @Schema({
   collection: 'users',
   versionKey: false,
@@ -18,6 +20,16 @@ export class User {
 
   @Prop({ type: String, enum: ROLES, default: 'user' })
   role: Role;
+
+  @Prop({
+    type: [Number],
+    default: [],
+    validate: {
+      validator: (movieIds: number[]) => movieIds.length <= MAX_SAVED_MOVIES,
+      message: `Ma liste peut contenir au plus ${MAX_SAVED_MOVIES} films.`,
+    },
+  })
+  movieIds: number[];
 
   createdAt: Date;
 }

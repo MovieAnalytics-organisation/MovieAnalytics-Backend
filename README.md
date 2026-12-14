@@ -57,7 +57,7 @@ Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont coll
 | Public | Utilisation |
 |---|---|
 | Cinéphiles et grand public | Chercher un film, voir ce qui est à l'affiche, recevoir des recommandations, garder sa liste |
-| Personnes curieuses du marché du cinéma (étudiants, petits producteurs) | Consulter la rentabilité par genre et par budget, les tendances par décennie |
+| Personnes curieuses du marché du cinéma (étudiants, petits producteurs) | Consulter les statistiques par genre et par langue, et le lien entre popularité et note |
 | Administrateur | Surveiller la collecte, lancer le pipeline, gérer les films |
 
 ---
@@ -71,26 +71,31 @@ Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont coll
 | Accès | API REST JSON, jeton (Read Access Token) dans l'en-tête `Authorization: Bearer` |
 | Conditions | Gratuit pour un usage non commercial, avec attribution à TMDB |
 | Limite | Environ 40 requêtes par seconde, pas de limite quotidienne |
-| Temps réel ? | Non : collecte **périodique** (chaque nuit) |
-| Volume visé | **150 000 films** dans Bronze (seuil de l'énoncé : 100 000) |
+| Temps réel ? | Non : collecte **périodique** (chaque nuit, si la tâche automatique est activée) |
+| Volume collecté | **333 305 films** dans `bronze` (seuil de l'énoncé : 100 000) |
 | Observation | **1 observation = 1 film**, identifié par son ID TMDB (unique) |
 
 ### Routes TMDB utilisées
 
 | Route | Usage |
 |---|---|
-| Daily ID exports (`files.tmdb.org`) | Liste de tous les ID de films pour l'import initial |
+| `GET /discover/movie` | Collecte des films, année par année (1990 à 2025, ou l'année en cours en mode rapide) |
+| `GET /genre/movie/list` | Nom des genres |
+
+Routes prévues, pas encore utilisées :
+
+| Route | Usage |
+|---|---|
 | `GET /movie/{id}?append_to_response=credits,keywords,release_dates` | Détail complet d'un film en un seul appel |
 | `GET /movie/changes` | Films modifiés dans les dernières 24 h |
 | `GET /movie/now_playing?region=CA` | Films à l'affiche au Canada |
 | `GET /movie/upcoming?region=CA` | Films à venir au Canada |
 | `GET /trending/movie/day` | Tendances du jour |
-| `GET /genre/movie/list` | Liste des genres |
 | `GET /movie/{id}/recommendations` | Uniquement pour **valider** notre modèle (pas affiché) |
 
 ### Unicité et doublons
-- `_id` de `movies_bronze` = ID TMDB → insertion en **upsert**, un film n'est jamais compté deux fois.
-- Les listes quotidiennes (à l'affiche, bientôt, tendances) ne comptent pas dans le seuil : elles référencent des films déjà présents.
+- `_id` d'un film dans `bronze` = ID TMDB → insertion en **upsert**, un film n'est jamais compté deux fois.
+- Les listes quotidiennes (à l'affiche, bientôt, tendances) ne comptent pas dans le seuil : elles ont un autre `type` que les films (voir la section 6).
 
 ### Reprise
 Un export `mongodump` de la couche Bronze est conservé pour reconstruire la base si TMDB devient indisponible.
@@ -110,7 +115,7 @@ Collecte (NestJS, cron)  ──►  Bronze (MongoDB, JSON brut)
                                    │
                                    ▼
                           Silver + Gold (MongoDB)
-                          (films nettoyés, statistiques, recommandations)
+                          (films nettoyés, statistiques)
                                    │
                                    ▼
                           API REST NestJS (/api/v1, JWT, rôles user/admin)
@@ -134,186 +139,244 @@ Collecte (NestJS, cron)  ──►  Bronze (MongoDB, JSON brut)
 
 ```
 bookmymovie/
-├── src/                          # Serveur NestJS + TypeScript
-│   ├── main.ts                   # démarrage de l'application
-│   ├── configure-app.ts          # préfixe /api, versionnement, validation, filtres
-│   ├── configure-swagger.ts      # documentation OpenAPI
-│   ├── app.module.ts             # configuration, connexion MongoDB, modules
-│   ├── config/                   # configuration typée (database.config.ts)
-│   ├── common/                   # filtre d'erreurs (intercepteurs et décorateurs à venir)
-│   ├── health/                   # route d'état de l'API
-│   ├── collect/                  # client TMDB, tâches cron, schémas Bronze
-│   ├── movies/                   # films (Silver) : filtres, tris, recherche, recommandations
-│   ├── lists/                    # à l'affiche, bientôt, tendances (Silver)
-│   ├── stats/                    # lecture des collections Gold
-│   ├── users/                    # comptes utilisateurs
-│   ├── watchlist/                # « Ma liste »
-│   ├── pipeline/                 # exécution du Python, suivi pipeline_runs
-│   ├── auth/                     # à venir : inscription, connexion, JWT, guards de rôles
-│   └── admin/                    # route de lancement manuel protégée par clé
-├── test/                         # tests e2e (Jest + Supertest)
-├── package.json
-├── Dockerfile                    # image Node + Python
-├── pipeline/                     # Traitement Python
-│   ├── clean.py                  # Bronze → Silver
-│   ├── gold.py                   # Silver → Gold
-│   ├── recommend.py              # recommandations (TF-IDF + similarité cosinus)
-│   ├── evaluate.py               # validation du modèle
-│   ├── run.py                    # point d'entrée appelé par NestJS
-│   └── requirements.txt
+├── src/                        # Serveur NestJS + TypeScript
+│   ├── main.ts                 # démarrage de l'application
+│   ├── configure-app.ts        # préfixe /api, versionnement, validation, filtres
+│   ├── configure-swagger.ts    # documentation OpenAPI
+│   ├── app.module.ts           # configuration, connexion MongoDB, modules
+│   ├── config/                 # configuration typée (base de données, sécurité)
+│   ├── common/                 # filtre d'erreurs, décorateurs, DTO communs
+│   ├── health/                 # route d'état de l'API
+│   ├── collect/                # schémas de la collection bronze
+│   ├── movies/                 # films (silver) : filtres, tris, recherche, gestion
+│   ├── lists/                  # schéma des listes du jour (silver), routes à venir
+│   ├── stats/                  # lecture de la collection gold
+│   ├── users/                  # comptes utilisateurs et « Ma liste » (movieIds)
+│   ├── pipeline/               # exécution du Python, suivi pipeline_runs
+│   │   ├── bronze.py           # TMDB → bronze
+│   │   ├── silver.py           # bronze → silver
+│   │   ├── gold.py             # silver → gold
+│   │   └── requirements.txt    # paquets Python
+│   ├── auth/                   # connexion, JWT et guards (JWT global, rôles) ; l'inscription passe par users/
+│   └── admin/                  # lancement manuel du pipeline
+├── pipeline/
+│   ├── run.py                  # point d'entrée appelé par NestJS
+│   └── test_run.py             # petit script utilisé par les tests
 ├── scripts/
-│   └── import_initial.ts         # import initial des films dans Bronze
-├── notebooks/
-│   └── eda.ipynb                 # analyse exploratoire (EDA)
-├── client/                       # Application React + Vite + Chart.js
-│   ├── src/
-│   │   ├── pages/                # Accueil, Catalogue, Film, Ma liste, Stats, Admin
-│   │   ├── components/
-│   │   ├── services/             # appels à l'API
-│   │   └── main.tsx
-│   └── package.json
-├── tests/
-│   └── load/                     # scripts de tests de charge k6
+│   └── migrate-collections.ts  # migration terminée, ne pas relancer (section 6)
+├── test/                       # tests e2e (Jest + Supertest)
 ├── docs/
-│   ├── postman/                  # collection Postman
-│   ├── rapport-projet.md
-│   └── rapport-analyse.md
-├── .github/workflows/ci.yml      # CI/CD : tests avant chaque déploiement
+│   ├── analyses-biais-limites.md
+│   ├── contrat-api.md
+│   └── sources-donnees.md
+├── package.json
 ├── .env.example
 └── README.md
 ```
+
+À venir : `client/` (application React), `notebooks/` (analyse exploratoire), `recommend.py` et `evaluate.py` (recommandations), `Dockerfile`, tests de charge, collection Postman et CI/CD.
 
 ---
 
 ## 6. Modèle de données MongoDB
 
-### Bronze
+La base `bookmymovie` contient **5 collections**.
 
-**`movies_bronze`** — un document par film, brut (compte pour le seuil des 100 000)
+| Collection | Rôle | Écrite par | Lue par |
+|---|---|---|---|
+| `bronze` | Données brutes de TMDB, gardées telles quelles | `bronze.py` | `silver.py` |
+| `silver` | Films nettoyés, utilisés par le catalogue | `silver.py`, API (routes admin de `/movies`) | `gold.py`, API (`/movies`, et `/stats` avec des filtres) |
+| `gold` | Résultats d'analyse déjà calculés | `gold.py` | API (`/stats`) |
+| `users` | Comptes et « Ma liste » | API | API |
+| `pipeline_runs` | Journal des exécutions du pipeline | API | API (`/admin`) |
+
+Volumes au 13 décembre 2026 : 333 305 films dans `bronze`, 333 259 films dans `silver` et 195 documents dans `gold`.
+
+### Pourquoi une collection par couche
+
+Le projet suit l'architecture médaillon : chaque couche a sa collection, et une couche se recalcule à partir de la précédente. Si une règle de nettoyage change, on relance `silver.py` puis `gold.py`, sans refaire la collecte TMDB.
+
+`pipeline_runs` reste à part, car c'est un journal technique et non une donnée de films. Un document y décrit une exécution (dates, durée, statut, erreurs), et il est créé même si la collecte échoue.
+
+### Le champ `type`
+
+Une même collection peut contenir plusieurs sortes de documents. Le champ `type`, obligatoire dans `bronze`, `silver` et `gold`, indique laquelle.
+
+| Collection | `type` | Contenu |
+|---|---|---|
+| `bronze` | `movie` | Un film brut |
+| `bronze` | `now_playing`, `upcoming`, `trending` | Une page brute d'une liste du jour |
+| `silver` | `movie` | Un film nettoyé |
+| `silver` | `now_playing`, `upcoming`, `trending` | Un film dans une liste du jour |
+| `gold` | `genre` | Statistiques d'un genre |
+| `gold` | `language` | Statistiques d'une langue |
+| `gold` | `popularity_rating` | Corrélation entre popularité et note, pour tous les films ou pour un genre |
+| `gold` | `kpis` | Indicateurs du tableau de bord (un seul document) |
+
+Les listes du jour sont prévues dans les schémas, mais aucun script ne les remplit encore.
+
+Chaque requête sur ces trois collections doit filtrer sur `type`, dans l'API comme en Python. Sans ce filtre, on mélangerait par exemple des films et des listes du jour. Le champ `type` de `pipeline_runs` est différent : il indique le mode d'exécution (`full` ou `quick`, voir la section 10).
+
+### Discriminateurs Mongoose
+
+Dans l'API, chaque collection partagée a un schéma de base (`Bronze`, `Silver`, `Gold`) avec `discriminatorKey: 'type'`. Chaque valeur de `type` a ensuite son propre schéma, donc ses propres champs et sa propre validation. Par exemple, un document `genre` doit avoir un champ `genre`, et un document `language` un champ `language`.
+
+Les scripts Python n'utilisent pas Mongoose : ils écrivent eux-mêmes le champ `type` et ne passent pas par cette validation.
+
+La connexion est configurée dans `src/app.module.ts` (`MongooseModule.forRootAsync`, URI lue depuis `MONGODB_URI` par `src/config/database.config.ts`). Les schémas se trouvent dans le dossier `schemas/` de chaque module (`collect`, `movies`, `lists`, `stats`, `users`, `pipeline`).
+
+### Exemples de documents
+
+**`bronze`, type `movie`** — un document par film (compte pour le seuil des 100 000)
 ```json
 {
-  "_id": 123456,
-  "raw": { "...": "réponse TMDB (détails + credits + keywords + release_dates)" },
-  "fetchedAt": "2026-11-20T03:00:00Z",
-  "runId": "6740f1..."
+  "_id": 1726,
+  "type": "movie",
+  "raw": { "...": "réponse TMDB" },
+  "fetchedAt": "2026-12-04T03:00:00Z",
+  "runId": null
 }
 ```
+`runId` contient l'identifiant de l'exécution (`pipeline_runs`) qui a collecté le film. Il vaut `null` si le film n'a pas été collecté par une exécution lancée depuis l'API. `bronze.py` l'enregistre en texte, alors que le schéma Mongoose prévoit un `ObjectId` : il faudra l'uniformiser avant d'utiliser cette référence dans l'API.
 
-**`daily_lists_bronze`** — pages brutes des listes du jour (`now_playing`, `upcoming`, `trending`)
-```json
-{ "list": "now_playing", "date": "2026-11-20", "region": "CA", "page": 1, "raw": { "...": "réponse TMDB" } }
-```
-
-### Silver
-
-**`movies_silver`** — film nettoyé
+**`silver`, type `movie`** (valeurs d'exemple)
 ```json
 {
-  "_id": 123456,
-  "title": "Un film",
-  "releaseDate": "2019-05-10T00:00:00Z",
-  "year": 2019,
-  "decade": 2010,
-  "runtime": 112,
-  "genres": ["Drama", "Crime"],
-  "keywords": ["heist", "betrayal"],
-  "director": "Nom Réalisateur",
-  "cast": ["Acteur 1", "Acteur 2", "Acteur 3", "Acteur 4", "Acteur 5"],
-  "certificationCA": "13+",
+  "_id": 1726,
+  "type": "movie",
+  "title": "Iron Man",
+  "releaseDate": "2008-04-30T00:00:00Z",
+  "year": 2008,
+  "decade": 2000,
+  "genres": ["Action", "Science-Fiction", "Aventure"],
   "language": "en",
-  "budget": 20000000,
-  "revenue": 85000000,
-  "roi": 4.25,
-  "voteAverage": 7.4,
-  "voteCount": 3200,
+  "voteAverage": 7.669,
+  "voteCount": 27000,
   "popularity": 25.1,
   "posterPath": "/abc.jpg",
-  "recommendations": [550, 680, 13],
-  "isManual": false,
-  "updatedAt": "2026-11-20T03:12:00Z"
+  "updatedAt": "2026-12-04T03:12:00Z"
 }
 ```
+Le schéma prévoit aussi `runtime`, `keywords`, `director`, `cast`, `certificationCA`, `budget`, `revenue`, `roi` et `recommendations`. Le pipeline ne les remplit pas encore. Le champ `isManual` est expliqué plus bas.
 
-**`daily_lists_silver`** — une ligne par film, par jour et par liste
-```json
-{ "movieId": 123456, "date": "2026-11-20", "list": "now_playing", "rank": 4 }
-```
+**`gold`**
 
-### Gold
-
-| Collection | Contenu | Champs |
-|---|---|---|
-| `gold_kpis` | Nombre de films, note moyenne, genre le plus populaire, films à l'affiche, date de mise à jour | `totalMovies`, `averageRating`, `topGenre`, `nowPlayingCount`, `updatedAt` |
-| `gold_genres` | Par genre : note moyenne, médiane, nombre de films, popularité | `genre`, `averageRating`, `medianRating`, `movieCount`, `averagePopularity` |
-| `gold_roi` | Rentabilité médiane par genre et par tranche de budget | `genre`, `budgetBracket`, `movieCount`, `medianRoi` |
-| `gold_decades` | Par décennie : nombre de films, durée moyenne, note moyenne | `decade`, `movieCount`, `averageRuntime`, `averageRating` |
-| `gold_now_playing` | Films à l'affiche aujourd'hui + nombre de jours à l'affiche | `movieId`, `title`, `posterPath`, `daysInTheaters`, `rank` |
-| `gold_trending` | Tendances du jour + films restés le plus longtemps en tendance | `movieId`, `title`, `posterPath`, `daysTrending`, `rankToday` |
-
-### Gestion
-
-| Collection | Contenu |
+| `type` | Champs |
 |---|---|
-| `users` | `email`, `passwordHash` (bcrypt, jamais renvoyé), `role` (`user` / `admin`), `createdAt` |
-| `watchlists` | `userId` (référence), `movieIds` (liste d'ID de films), `updatedAt` |
-| `pipeline_runs` | `type`, `startedAt`, `endedAt`, `durationMs`, `exitCode`, `trigger` (`scheduled` / `manual`), `status` (`running` / `succeeded` / `failed`), `counts` (`fetched`, `inserted`, `updated`, `rejected`) ou `null`, `errorMessages` |
+| `genre` | `genre`, `movieCount`, `averageRating`, `medianRating`, `ratedMovieCount`, `minVotes`, `totalVotes`, `averagePopularity`, `updatedAt` |
+| `language` | `language`, `movieCount`, `wellRatedCount`, `percentage` |
+| `popularity_rating` | `genre` (`null` pour tous les films), `minVotes`, `correlation` (`pearson`, `spearman`, `n`), `data` (échantillon de points), `maxSampleSize`, `updatedAt` |
+| `kpis` | `totalMovies`, `ratedMovies`, `averageRating`, `topGenre`, `mostRepresentedGenre`, `topRatedLanguage`, `nowPlayingCount`, `nowPlayingDate`, `parameters`, `updatedAt` |
+
+**`users` et `pipeline_runs`**
+
+| Collection | Champs |
+|---|---|
+| `users` | `email`, `passwordHash` (bcrypt, jamais renvoyé), `role` (`user` / `admin`), `movieIds`, `createdAt` |
+| `pipeline_runs` | Voir la [section 10](#suivi-des-exécutions-dans-pipeline_runs) |
+
+### « Ma liste » dans `users`
+
+Les films gardés par un utilisateur sont une simple liste d'ID TMDB, `movieIds`, dans son document `users`. Elle est vide par défaut et limitée à **500 films** (`MAX_SAVED_MOVIES`). La liste reste petite et n'appartient qu'à un seul compte : une collection séparée n'apporterait rien.
+
+**Pour la future route « Ma liste »** : Mongoose vérifie la limite de 500 à la création du compte et avec `save()`, mais **pas** avec `$push` ni `$addToSet`. La route d'ajout devra donc vérifier la limite elle-même. `$addToSet` évite les doublons, contrairement à `$push`.
+
+### Films ajoutés ou modifiés à la main
+
+Quand un admin ajoute ou modifie un film, l'API met `isManual: true`. `silver.py` ne touche jamais à ces films, pour ne pas effacer le travail de l'admin. En contrepartie, un film modifié à la main ne reçoit plus les nouvelles notes ni la nouvelle popularité de TMDB.
+
+La suppression n'est pas protégée : un film supprimé par un admin, mais toujours présent dans `bronze`, est recréé au prochain passage de `silver.py`.
 
 ### Documents imbriqués ou références
 
 | Donnée | Choix | Pourquoi |
 |---|---|---|
-| Genres, mots-clés, 5 acteurs, réalisateur, recommandations dans `movies_silver` | **Imbriqués** | Petites listes (quelques dizaines de valeurs au plus), toujours lues avec le film. On évite une jointure à chaque affichage de fiche, et un index multi-clé sur `genres` suffit pour filtrer. |
-| `watchlists.userId` → `users` | **Référence** | Un utilisateur et sa liste évoluent séparément ; on ne veut pas relire ou réécrire le compte à chaque ajout de film. |
-| `watchlists.movieIds` → `movies_silver` | **Références** (liste d'ID) | Un même film peut être dans des milliers de listes : le copier gonflerait la base et le rendrait vite périmé. |
-| `daily_lists_silver.movieId` → `movies_silver` | **Référence** | La collection grossit chaque jour (un document par film, par jour et par liste) ; imbriquer l'historique dans le film ferait grossir chaque film sans limite. |
-| `movies_bronze.runId` → `pipeline_runs` | **Référence** | Permet de retrouver ce qu'une exécution a collecté sans dupliquer ses statistiques. |
-
-La connexion est configurée dans `src/app.module.ts` (`MongooseModule.forRootAsync`, URI lue depuis `MONGODB_URI` par `src/config/database.config.ts`). La configuration est validée avec Joi : l'application refuse de démarrer si `MONGODB_URI` est absente. Chaque schéma se trouve dans le dossier `schemas/` du module qui l'utilise (par exemple `src/movies/schemas/movie-silver.schema.ts`).
+| `genres` dans un film de `silver` | **Imbriqué** | Petite liste, toujours lue avec le film. Un index sur `genres` suffit pour filtrer. |
+| `movieIds` dans `users` | **Liste imbriquée** de références vers `silver` | La liste est limitée à 500 ID. On garde l'ID et non une copie du film, qui serait vite périmée. |
+| `movieId` d'une liste du jour → film de `silver` | **Référence** | L'historique grossit chaque jour ; l'imbriquer ferait grossir chaque film sans limite. |
+| `runId` d'un film de `bronze` → `pipeline_runs` | **Référence** | Permet de retrouver les films collectés par une exécution ; le mode rapide s'en sert. |
 
 ### Index
 
-| Collection | Index |
-|---|---|
-| `movies_bronze` | `runId`, `fetchedAt` |
-| `daily_lists_bronze` | Unique `{ list, date, region, page }` |
-| `movies_silver` | `genres`, `year`, `language`, `voteAverage`, `runtime`, `popularity`, texte sur `title` |
-| `daily_lists_silver` | Unique `{ movieId, date, list }`, `date` |
-| `gold_genres` / `gold_decades` | Unique `genre` / unique `decade` |
-| `gold_roi` | Unique `{ genre, budgetBracket }` |
-| `gold_now_playing` / `gold_trending` | Unique `movieId` |
-| `watchlists` | Unique `userId` |
-| `users` | Unique `email` |
-| `pipeline_runs` | `startedAt` |
+MongoDB crée toujours un index unique sur `_id`. Pour les films, `_id` est l'ID TMDB : un film ne peut donc pas être en double. Les autres index sont déclarés dans les schémas :
+
+| Collection | Index | Unique | Limité à (`type`) |
+|---|---|---|---|
+| `bronze` | `runId` | Non | `movie` |
+| `bronze` | `fetchedAt` (décroissant) | Non | `movie` |
+| `bronze` | `type`, `date`, `region`, `page` | Oui | Listes du jour |
+| `silver` | `genres` | Non | `movie` |
+| `silver` | `year` | Non | `movie` |
+| `silver` | `language` | Non | `movie` |
+| `silver` | `voteAverage` (décroissant) | Non | `movie` |
+| `silver` | `voteCount` (décroissant) | Non | `movie` |
+| `silver` | `popularity` (décroissant) | Non | `movie` |
+| `silver` | `releaseDate` (décroissant) | Non | `movie` |
+| `silver` | `title` (texte, pour la recherche) | Non | `movie` |
+| `silver` | `type`, `movieId`, `date` | Oui | Listes du jour |
+| `silver` | `type`, `date` | Non | Listes du jour |
+| `gold` | `type`, `genre` | Oui | `genre` |
+| `gold` | `type`, `language` | Oui | `language` |
+| `gold` | `type`, `genre`, `minVotes` | Oui | `popularity_rating` |
+| `gold` | `type` | Oui | `kpis` |
+| `users` | `email` | Oui | – |
+| `pipeline_runs` | `startedAt` (décroissant) | Non | – |
+
+Les index de `bronze`, `silver` et `gold` sont **partiels** : ils ne couvrent que les documents du `type` indiqué. Cela a deux avantages :
+- une règle d'unicité ne bloque pas les autres sortes de documents (par exemple, un seul document `kpis`, mais plusieurs documents `genre`) ;
+- les index prennent moins de place.
+
+MongoDB n'utilise un index partiel que si la requête filtre aussi sur `type`. C'est une raison de plus de toujours mettre ce filtre.
+
+Mongoose crée les index au démarrage de l'API, sauf si `NODE_ENV` vaut `production`.
+
+### Migration
+
+Avant le 13 décembre 2026, les données étaient réparties dans une collection par sorte de document. Le script `scripts/migrate-collections.ts` les a regroupées dans le modèle décrit ici.
+
+- **Sauvegarde** : une copie complète a été faite avec `mongodump` avant la migration.
+- **Simulation** : par défaut, le script vérifie tout et affiche ce qu'il ferait, sans rien écrire. Il n'écrit qu'avec l'option `--apply`.
+- **Renommage de Bronze et Silver** : le plan gratuit d'Atlas est limité à 512 Mo, et la base en occupait déjà 311. Copier les films de ces deux couches aurait dépassé la limite : leurs collections ont donc été renommées. Les petites collections ont été copiées.
+- **Nettoyage** : le script a ajouté le champ `type`, remplacé les valeurs `NaN` par `null` et supprimé 5 films sans titre.
+
+> ⚠️ **Ne plus jamais relancer cette migration.** Elle est terminée et les anciennes collections sont supprimées. Le script compare la base aux nombres de films de la sauvegarde, qui ne correspondent plus aux données actuelles. Pour mettre les données à jour, on utilise le pipeline (section 10).
 
 ---
 
 ## 7. Pipeline Bronze → Silver → Gold
 
-### Bronze → Silver (`clean.py`)
+### Collecte (`bronze.py`)
+Le script parcourt `GET /discover/movie` pour chaque année de sortie de 1990 à 2025 (500 pages au maximum par année) et enregistre chaque film dans `bronze`, en upsert. Si TMDB reçoit trop de requêtes (429), le script attend 10 secondes et réessaie ; après trois refus de suite, ou pour toute autre erreur, la collecte s'arrête et l'exécution échoue.
+
+En **mode rapide**, il lit seulement les 5 premières pages de l'année en cours, soit 100 films au maximum.
+
+### Bronze → Silver (`silver.py`)
 
 | Problème dans les données brutes | Traitement |
 |---|---|
-| `budget`, `revenue` ou `runtime` à 0 | Remplacés par `null` (inconnu) |
-| `release_date` vide | `null` ; `year` et `decade` calculés seulement si la date existe |
-| Budgets aberrants (ex. 1 $ ou 100 $) | Conservés seulement au-dessus de 1 000 $ |
-| Notes peu fiables (ex. 10/10 avec 1 vote) | Exclues des analyses de notes si `vote_count` < 50 |
-| Films non sortis (`Rumored`, `Planned`) | Exclus des analyses, conservés en Bronze |
-| Genres et mots-clés en objets `{id, name}` | Réduits à une liste de noms |
-| Distribution complète (dizaines de personnes) | 5 premiers acteurs + réalisateur |
-| Dates de sortie de tous les pays | Canada seulement (date + classement) |
-| Durées aberrantes | Conservées entre 40 et 300 minutes |
-| Films mis à jour plusieurs fois | Upsert par ID, aucun doublon |
-| Film présent plusieurs jours dans une liste | Une ligne par `movieId + date + list` |
+| Film en double | Un seul film gardé par ID, puis upsert : aucun doublon |
+| Titre absent, vide ou fait d'espaces | Film exclu |
+| Espaces autour du titre | Retirés |
+| Date de sortie vide ou invalide | `releaseDate`, `year` et `decade` à `null` |
+| Genres sous forme d'ID | Remplacés par leur nom en français |
+| Autre valeur manquante (affiche, langue…) | `null`, jamais `NaN` |
+| Film ajouté ou modifié par un admin (`isManual`) | Jamais modifié |
+
+Les films sont écrits par lots de 1000. En mode rapide, seuls les films de l'exécution en cours (même `runId`) sont traités. Si aucun film n'est trouvé, le script échoue.
+
+`pandas` est limité aux versions 2.x dans `src/pipeline/requirements.txt`, car pandas 3 traite autrement les textes manquants.
 
 ### Silver → Gold (`gold.py`)
-Agrégations pandas et NumPy (moyennes, médianes, comptages, rentabilité, corrélations), écrites dans les collections `gold_*`. Le client ne reçoit que ces résultats agrégés.
+Le script calcule les statistiques avec pandas et NumPy (comptages, moyennes, médianes, corrélations) et les écrit dans la collection `gold`. Il relit toujours tous les films, même en mode rapide. Sans filtre, l'API renvoie ces résultats déjà calculés ; avec certains filtres, elle refait le calcul à partir de `silver` (voir la section 11).
 
 ### Exécution
-NestJS lance le script défini par `PIPELINE_SCRIPT` au moyen de `child_process` (`PythonExecutionService`). Le service récupère le code de sortie et les messages de Python ; `PipelineService` enregistre les dates, la durée et le statut dans `pipeline_runs`.
+`pipeline/run.py` lance les trois scripts dans l'ordre et s'arrête au premier échec. Il a besoin de `MONGODB_URI` et de `TMDB_API_KEY`. Pour vérifier seulement les fichiers et les paquets Python, sans rien exécuter :
 
-Le futur script principal `pipeline/run.py` devra enchaîner les traitements Bronze → Silver → Gold et les recommandations. À ce stade, `pipeline/test_run.py` permet de vérifier l'orchestration **sans effectuer de collecte TMDB réelle**.
+```bash
+python pipeline/run.py --check
+```
 
-Pour transmettre les volumes réellement calculés, Python doit écrire une ligne `PIPELINE_COUNTS=` suivie d'un objet JSON, selon le format indiqué dans la section 10. Si cette ligne n'est pas disponible ou est invalide, `counts` vaut `null` ; aucun volume n'est inventé.
+NestJS lance ce script (`PIPELINE_SCRIPT`) au moyen de `child_process` (`PythonExecutionService`). Il récupère le code de sortie et les messages de Python ; `PipelineService` enregistre les dates, la durée et le statut dans `pipeline_runs`.
 
 En cas d'échec, le statut passe à `failed` et un message court est journalisé, sans arrêter l'API.
 
@@ -321,24 +384,14 @@ En cas d'échec, le statut passe à `failed` et un message court est journalisé
 
 ## 8. Questions d'analyse
 
-### Q1 — Quels genres ont les meilleures notes et la plus grande popularité ?
-- **Données** : genres, `voteAverage`, `voteCount`, `popularity`.
-- **Méthode** : `explode` des genres (pandas), films avec au moins 50 votes, moyenne et médiane par genre.
-- **Résultat attendu** : classement des genres.
-- **Décision** : aider l'utilisateur à choisir un genre ; alimente le graphique « Note par genre ».
+| Question | Données utilisées | Résultat dans `gold` | Route |
+|---|---|---|---|
+| **Q1** — Quels genres sont les plus représentés ? | `genres` | `genre` | `GET /stats/genres?sortBy=movieCount` |
+| **Q2** — Quelles langues ont le plus de films bien notés ? | `language`, `voteAverage`, `voteCount` | `language` | `GET /stats/languages` |
+| **Q3** — Quels genres ont les meilleures notes moyennes ? | `genres`, `voteAverage`, `voteCount` | `genre` | `GET /stats/genres` |
+| **Q4** — La popularité d'un film est-elle liée à sa note ? | `popularity`, `voteAverage`, `voteCount` | `popularity_rating` | `GET /stats/popularity-rating` |
 
-### Q2 — Un gros budget rapporte-t-il plus, et dans quel genre ?
-- **Données** : `budget`, `revenue`, genres (films avec les deux valeurs connues).
-- **Méthode** : rentabilité = recettes ÷ budget (NumPy), médiane par genre et par tranche de budget (< 10 M$, 10–50 M$, > 50 M$).
-- **Résultat attendu** : genres et tranches les plus rentables.
-- **Décision** : montrer quels types de films sont les moins risqués.
-
-### Q3 — Quels films restent le plus longtemps à l'affiche et dans les tendances ?
-Calculé à partir des captures quotidiennes de `now_playing` et `trending`.
-
-### Q4 — Comment le nombre de films, leur durée et leur note évoluent-ils par décennie ?
-
-L'exploration détaillée est dans `notebooks/eda.ipynb`. Le service ne dépend pas du notebook.
+Les méthodes, les résultats et les limites sont dans [`docs/analyses-biais-limites.md`](docs/analyses-biais-limites.md).
 
 ---
 
@@ -351,39 +404,94 @@ L'exploration détaillée est dans `notebooks/eda.ipynb`. Le service ne dépend 
 | Périmètre | Films avec au moins 50 votes |
 | Validation | Sur 200 films populaires : précision@10 en comparant avec `/movie/{id}/recommendations` de TMDB, et comparaison avec un modèle de base (même genre seulement) |
 | Interprétation | Explication des recommandations (genres et mots-clés en commun) et limites (films avec peu de mots-clés) |
-| Utilisation | Résultat écrit dans `movies_silver.recommendations`, servi par `GET /movies/:id/recommendations` et affiché sur la fiche du film |
+| Utilisation | Résultat écrit dans le champ `recommendations` des films de `silver`, servi par `GET /movies/:id/recommendations` et affiché sur la fiche du film |
 
 ---
 
 ## 10. Déclenchement automatique
 
+Le pipeline Python peut être lancé de deux façons. Dans les deux cas, NestJS crée un document dans `pipeline_runs`, lance le script avec `child_process` (`PythonExecutionService`), lit son code de sortie et enregistre le résultat.
+
+| Mode | Déclencheur (`trigger`) | Comment |
+|---|---|---|
+| Automatique | `scheduled` | Tâche périodique `@nestjs/schedule` (`PipelineScheduler`), active seulement si `PIPELINE_CRON_ENABLED=true` |
+| Manuel | `manual` | `POST /api/v1/admin/pipeline/run` (complet) ou `POST /api/v1/admin/pipeline/run/quick` (rapide), réservés au rôle `admin` |
+
+Le champ `type` de l'exécution indique ce qui est collecté :
+
+| `type` | Films collectés | Lancement |
+|---|---|---|
+| `full` | Années 1990 à 2025, 500 pages au maximum par année | Automatique ou manuel |
+| `quick` | 5 premières pages de l'année en cours | Manuel seulement |
+
+NestJS transmet le mode et l'identifiant de l'exécution à Python par les variables `PIPELINE_MODE` et `PIPELINE_RUN_ID`. Elles sont remplies automatiquement : il ne faut pas les mettre dans `.env`.
+
+### Fréquence de la tâche automatique
+
 | Élément | Valeur |
 |---|---|
-| Technologie | Tâche périodique NestJS avec `@nestjs/schedule` |
-| Fréquence | Chaque jour à **3 h**, fuseau `America/Toronto` (heure de Montréal) |
-| Expression cron | `0 0 3 * * *` (secondes, minutes, heures, jour, mois, jour de la semaine) |
-| Activation | `PIPELINE_CRON_ENABLED=true` |
-| Désactivation | `PIPELINE_CRON_ENABLED=false` (valeur recommandée en développement) |
-| Lancement manuel | `POST /api/v1/admin/pipeline/run` |
-| Protection actuelle | Clé secrète `ADMIN_PIPELINE_KEY` envoyée dans l'en-tête `x-admin-pipeline-key` ; une authentification JWT avec rôle administrateur reste à intégrer |
-| Suivi | Collection MongoDB `pipeline_runs` |
-| Concurrence | Une seule exécution à la fois **par processus NestJS** ; une nouvelle demande manuelle reçoit HTTP `409 Conflict` |
-| Échec | Statut `failed`, journalisation côté serveur et message d'erreur court ; le serveur continue à fonctionner |
+| Expression cron | `0 0 3 * * *` (secondes, minutes, heures, jour du mois, mois, jour de la semaine) |
+| Fuseau horaire | `America/Toronto` |
+| En clair | Tous les jours à 3 h du matin, heure de Montréal (heure normale ou heure d'été selon la saison) |
+| Activation | `PIPELINE_CRON_ENABLED=true` ; la valeur par défaut est `false`, donc la tâche ne fait rien tant qu'on ne l'active pas |
+
+L'expression et le fuseau sont écrits dans `src/pipeline/pipeline.scheduler.ts` : ils ne se changent pas par une variable d'environnement.
+
+### Lancer une exécution à la main
+
+Il faut le jeton d'un compte `admin` (obtenu avec `POST /auth/tokens`) :
+
+```http
+POST /api/v1/admin/pipeline/run
+Authorization: Bearer <jeton admin>
+```
+
+Pour le mode rapide, utiliser `POST /api/v1/admin/pipeline/run/quick`.
+
+La route n'attend pas la fin du traitement. Elle répond tout de suite `202 Accepted` avec l'exécution créée, puis le script tourne en arrière-plan :
+
+```json
+{
+  "id": "6741a3e4c1d2e3f4a5061930",
+  "type": "full",
+  "trigger": "manual",
+  "status": "running",
+  "startedAt": "2026-12-04T20:30:00.000Z"
+}
+```
+
+L'avancement se suit avec `GET /api/v1/admin/pipeline/runs/{id}`. Sans jeton : `401` ; avec un compte `user` : `403`.
+
+### Une seule exécution à la fois
+
+- Le verrou est pris avant tout accès à la base, donc deux demandes simultanées ne peuvent pas passer toutes les deux. Il est toujours libéré à la fin, que l'exécution réussisse, échoue, dépasse le temps maximal ou rencontre une erreur inattendue.
+- **Lancement manuel pendant une exécution** : `409 Conflict` en Problem Details (« Une exécution du pipeline est déjà en cours. »), et aucun document n'est créé dans `pipeline_runs`.
+- **Tâche automatique pendant une exécution** : elle saute ce tour sans erreur et écrit un avertissement (`warn`) dans les journaux du serveur. Elle réessaiera la nuit suivante.
+- **Redémarrage du serveur** : au démarrage, les exécutions restées `running` (serveur arrêté pendant un traitement) passent à `failed` avec le message « Interrompue par un redémarrage du serveur. ».
+- **Limite connue** : le verrou est gardé en mémoire. Il ne protège qu'une seule instance de l'API ; avec plusieurs instances, chacune pourrait lancer sa propre exécution.
+
+### En cas d'échec
+
+Un code de sortie différent de 0, un dépassement de `PIPELINE_TIMEOUT_MS` (le processus est alors arrêté) ou une erreur inattendue donnent le statut `failed`. Le serveur ne s'arrête pas :
+
+- `errorMessages` contient seulement un message court en français, par exemple « Le script Python s'est terminé avec le code 1. », « Le pipeline a dépassé le temps maximal et a été arrêté. » ou « Le script Python n'a pas pu être lancé. ». La sortie d'erreur de Python (pile d'appels, chemins de fichiers) n'est jamais enregistrée en base ni renvoyée au client ;
+- le détail complet (code de sortie et sortie d'erreur de Python) est écrit dans les journaux du serveur avec le `Logger` de NestJS ;
+- la tâche automatique réessaiera la nuit suivante, à 3 h ; un admin peut aussi relancer à la main.
 
 ### Suivi des exécutions dans `pipeline_runs`
 
-Chaque lancement crée un document avec les champs suivants :
+| Champ | Contenu |
+|---|---|
+| `type` | Mode d'exécution : `full` (complet) ou `quick` (rapide) |
+| `trigger` | `scheduled` (tâche automatique) ou `manual` (route admin) |
+| `status` | `running` au démarrage, puis `succeeded` ou `failed` |
+| `startedAt`, `endedAt` | Dates de début et de fin (ISO 8601, UTC) |
+| `durationMs` | Durée en millisecondes, calculée par NestJS |
+| `exitCode` | Code de sortie du processus Python (`0` = fin normale, `null` si le processus a été arrêté) |
+| `counts` | Volumes `fetched`, `inserted`, `updated`, `rejected` envoyés par Python, ou `null` |
+| `errorMessages` | Message court en français en cas d'échec, sinon liste vide |
 
-- `type` : type de traitement (`full` dans l'implémentation actuelle).
-- `trigger` : `scheduled` (cron) ou `manual` (route HTTP).
-- `status` : `running` au démarrage, puis `succeeded` ou `failed`.
-- `startedAt` et `endedAt` : dates de début et de fin.
-- `durationMs` : durée calculée par NestJS, en millisecondes.
-- `exitCode` : code de sortie du processus Python (`0` indique une fin normale).
-- `counts` : volumes retournés par Python, ou `null` si aucun compteur valide n'est communiqué.
-- `errorMessages` : messages d'erreur courts.
-
-Les documents créés avant l'harmonisation peuvent encore contenir `trigger: "cron"` ou `status: "success"` ; ces anciens documents ne sont pas modifiés automatiquement.
+Les anciennes valeurs `trigger: "cron"` et `status: "success"` ne sont plus utilisées : elles sont remplacées par `scheduled` et `succeeded`. Les documents déjà enregistrés avec ces anciennes valeurs ne sont pas modifiés automatiquement.
 
 ### Transmission des volumes depuis Python
 
@@ -393,36 +501,19 @@ Le script Python doit écrire sur sa sortie standard une ligne qui commence exac
 PIPELINE_COUNTS={"fetched":150,"inserted":100,"updated":40,"rejected":10}
 ```
 
-**Ces nombres illustrent seulement le format attendu**, ils ne représentent pas une collecte réelle.
+**Ces nombres illustrent seulement le format attendu**, ils ne représentent pas une collecte réelle. NestJS vérifie que les quatre valeurs sont des entiers positifs ou nuls ; si la ligne est absente ou incorrecte, `counts` vaut `null` et aucun volume n'est inventé.
 
-| Compteur | Signification |
-|---|---|
-| `fetched` | Éléments récupérés |
-| `inserted` | Éléments insérés |
-| `updated` | Éléments mis à jour |
-| `rejected` | Éléments rejetés |
+### Configuration et état actuel
 
-NestJS vérifie que les quatre valeurs sont des entiers positifs ou nuls avant de les enregistrer dans `counts`. Si la ligne est absente ou incorrecte, `counts` est `null`. Le script de test `pipeline/test_run.py` peut transmettre quatre zéros, car il ne collecte aucun film. **Les volumes réels de TMDB dépendront de l'intégration du véritable script Python**, qui devra calculer ces compteurs.
+| Variable | Défaut | Rôle |
+|---|---|---|
+| `PYTHON_BIN` | `python3` | Interpréteur Python (sous Windows, utiliser `python` : `python3` y lance l'alias du Microsoft Store) |
+| `PIPELINE_SCRIPT` | `pipeline/run.py` | Script lancé, chemin relatif au dossier de l'API |
+| `PIPELINE_TIMEOUT_MS` | `7200000` (2 h) | Temps maximal avant l'arrêt du processus (minimum 1000) |
+| `PIPELINE_CRON_ENABLED` | `false` | `true` pour activer la tâche automatique |
+| `TMDB_API_KEY` | aucune | Clé TMDB transmise au script Python |
 
-### Configuration du pipeline
-
-Variables lues dans le fichier `.env` :
-
-```env
-PYTHON_BIN=python3
-PIPELINE_SCRIPT=pipeline/test_run.py
-PIPELINE_TIMEOUT_MS=7200000
-PIPELINE_CRON_ENABLED=false
-# ADMIN_PIPELINE_KEY : générer une clé aléatoire secrète d'au moins 32 caractères
-```
-
-La clé administrateur et la connexion MongoDB doivent rester dans le `.env` local ou les secrets de l'hébergeur, jamais dans Git. Le script `pipeline/test_run.py` sert uniquement à valider l'orchestration ; ne pas activer le cron sur le vrai traitement tant que `pipeline/run.py` n'est pas prêt.
-
-### Import initial (une seule fois)
-```bash
-npm run import:initial
-```
-Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregistre leur détail dans `movies_bronze` (environ 2 h, avec reprise automatique sur erreur 429).
+**État actuel** : `pipeline/run.py` enchaîne `bronze.py`, `silver.py` et `gold.py` (dans `src/pipeline/`). `bronze.py` écrit la ligne `PIPELINE_COUNTS=` à la fin de la collecte : les volumes portent donc sur `bronze`, et `rejected` vaut toujours 0. NestJS ne garde que les 10 000 derniers caractères affichés par Python ; si les scripts suivants écrivent beaucoup, la ligne peut être perdue et `counts` vaut alors `null`. La collecte complète est longue : `bronze.py` fait une pause de 0,3 seconde entre les pages. Il faut vérifier que `PIPELINE_TIMEOUT_MS` suffit avant d'activer la tâche automatique.
 
 ---
 
@@ -434,44 +525,71 @@ Télécharge la liste des ID, sélectionne 150 000 films non adultes et enregist
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
-| POST | `/auth/register` | public | Créer un compte |
-| POST | `/auth/login` | public | Obtenir un jeton JWT |
-| GET | `/movies` | user | Catalogue paginé, filtré et trié |
-| GET | `/movies/search?q=` | user | Recherche par titre |
-| GET | `/movies/:id` | user | Détail d'un film |
-| GET | `/movies/:id/recommendations` | user | Recommandations de notre modèle |
+| POST | `/users` | public | Créer un compte (rôle `user` imposé) |
+| POST | `/auth/tokens` | public | Se connecter : obtenir un jeton JWT |
+| GET | `/users/me` | user | Profil de l'utilisateur connecté |
+| GET | `/movies` | public | Catalogue paginé, filtré et trié, avec recherche (q) |
+| GET | `/movies/:tmdbId` | public | Détail d'un film |
+| GET | `/movies/:tmdbId/recommendations` | user | Recommandations de notre modèle |
 | POST | `/movies` | admin | Ajouter un film |
-| PATCH | `/movies/:id` | admin | Modifier un film |
-| DELETE | `/movies/:id` | admin | Supprimer un film |
+| PATCH | `/movies/:tmdbId` | admin | Modifier un film |
+| DELETE | `/movies/:tmdbId` | admin | Supprimer un film |
 | GET | `/lists/now-playing` | user | Films à l'affiche au Canada |
 | GET | `/lists/upcoming` | user | Films à venir |
 | GET | `/lists/trending` | user | Tendances du jour |
-| GET | `/stats/kpis` | user | Indicateurs |
-| GET | `/stats/genres` | user | Notes par genre |
-| GET | `/stats/roi` | user | Rentabilité |
-| GET | `/stats/decades` | user | Évolution par décennie |
+| GET | `/stats/kpis` | public | Indicateurs du tableau de bord (total de films, genre en tête, langue la mieux notée) |
+| GET | `/stats/genres` | public | Genres les plus représentés ou les mieux notés (Q1, Q3) |
+| GET | `/stats/languages` | public | Langues avec le plus de films bien notés (Q2) |
+| GET | `/stats/popularity-rating` | public | Corrélation popularité/note + échantillon pour le nuage de points (Q4) |
 | GET | `/me/watchlist` | user | Voir « Ma liste » |
 | POST | `/me/watchlist/:movieId` | user | Ajouter un film |
 | DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
-| POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement |
+| POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement en arrière-plan (`202`, ou `409` si une exécution est déjà en cours) |
+| POST | `/admin/pipeline/run/quick` | admin | Lancer une collecte rapide + traitement (mêmes réponses) |
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
+| GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
+> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`.
+> Les routes admin (`/admin/*` et `POST`, `PATCH`, `DELETE /movies`) sont réservées au rôle `admin` (`@Roles('admin')`) : sans jeton `401`, avec le rôle `user` `403`. Les routes admin `POST`, `PATCH` et `DELETE /movies` seront réservées de la même façon ; le guard JWT global les protège déjà par défaut.
+
+### Authentification dans Swagger
+Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
+
 ### Paramètres de `GET /movies`
-`genre`, `year`, `language`, `minRating`, `minRuntime`, `maxRuntime`, `sort` (`popularity`, `rating`, `releaseDate`, `title`, `revenue`), `order` (`asc` / `desc`), `page`, `limit` (max 50).
+`page` (défaut 1), `limit` (défaut 20, max 100), `q` (recherche dans le titre), `genre`, `language` (code ISO 639-1), `year`, `minRating` (0 à 10), `minVotes`, `sort` (`popularity`, `voteAverage`, `voteCount`, `releaseDate`, préfixe `-` pour décroissant ; défaut `-popularity`).
+
+### Paramètres de `/stats`
+Les quatre routes acceptent les mêmes filtres facultatifs :
+
+| Filtre | Effet |
+|---|---|
+| `genre` | Garde les films de ce genre |
+| `language` | Garde les films de cette langue originale (code ISO 639-1) |
+| `minMovies` | Garde les langues qui ont au moins ce nombre de films dans le catalogue (défaut 0) |
+
+Deux routes ont aussi un tri :
+- `GET /stats/genres` : `sortBy` = `averageRating` (défaut) ou `movieCount`, en ordre décroissant.
+- `GET /stats/languages` : `sortBy` = `wellRatedCount` (défaut), `percentage` ou `movieCount` ; `limit` (défaut 10, max 200). Un film « bien noté » a une note ≥ 7 et au moins 50 votes.
+
+Selon les filtres, le résultat vient de `gold` ou il est recalculé à partir de `silver` :
+
+| Route | Recalculé avec | Ce qui change |
+|---|---|---|
+| `/stats/kpis` | `genre`, `language` ou `minMovies` | Seuls `totalMovies`, `ratedMovies` et `averageRating` suivent les filtres ; les autres indicateurs restent ceux de tout le catalogue |
+| `/stats/genres` | `genre`, `language` ou `minMovies` | Champs `movieCount`, `averageRating`, `ratedMovieCount` et `minVotes` seulement ; `sortBy` est ignoré, le tri se fait par `movieCount` |
+| `/stats/languages` | `genre` ou `language` | Mêmes champs |
+| `/stats/popularity-rating` | `language` ou `minMovies` | `pearson` et `spearman` valent `null` ; l'échantillon (2 000 films au maximum) est tiré au hasard à chaque appel |
 
 ### Exemple
+Toutes les listes paginées (`/movies`, `/admin/pipeline/runs`) renvoient `{ data, meta: { page, limit, total, totalPages } }`.
 ```http
-GET /api/v1/movies?genre=Drama&minRating=7&sort=rating&order=desc&page=1&limit=20
-Authorization: Bearer <jeton>
+GET /api/v1/movies?genre=Action&minRating=7&sort=-voteAverage&page=1&limit=20
 ```
 ```json
 {
-  "data": [ { "id": 278, "title": "...", "year": 1994, "voteAverage": 8.7 } ],
-  "page": 1,
-  "limit": 20,
-  "total": 4821,
-  "updatedAt": "2026-11-20T03:12:00Z"
+  "data": [ { "tmdbId": 1726, "title": "Iron Man", "year": 2008, "voteAverage": 7.669 } ],
+  "meta": { "page": 1, "limit": 20, "total": 1, "totalPages": 1, "updatedAt": "2026-12-01T19:00:00.000Z" }
 }
 ```
 
@@ -495,7 +613,7 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
   "status": 400,
   "detail": "Les données envoyées sont invalides.",
   "instance": "/api/v1/movies",
-  "errors": ["minRating must be a number"]
+  "errors": ["Le paramètre minRating doit être un nombre."]
 }
 ```
 
@@ -503,13 +621,14 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 
 ## 12. Sécurité
 
-- **Authentification JWT** sur toutes les routes qui modifient la base.
-- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard.
-- **Mots de passe** hachés avec bcrypt.
+- **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`). Une route oubliée est donc protégée (401 sans jeton valide).
+- **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle relu en base à chaque requête (jamais une valeur envoyée par le client) : un compte supprimé est refusé (401) et un changement de rôle s'applique tout de suite, sans attendre l'expiration du jeton. Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
+- **Mots de passe** hachés avec bcrypt, limités à 72 octets (au-delà, bcrypt ignorerait la fin du mot de passe).
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
-- **Limitation de débit** : `@nestjs/throttler`, plus stricte sur `/auth/login`.
-- **En-têtes de sécurité** : `helmet` ; **CORS** limité au domaine du client.
+- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par heure ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. `trust proxy` vaut `TRUST_PROXY_HOPS` : avec `1`, l'adresse IP réelle est lue dans `X-Forwarded-For` (hébergement derrière un proxy) ; avec `0` (par défaut), cet en-tête est ignoré, pour qu'un client ne puisse pas changer d'adresse IP en le falsifiant.
+- **En-têtes de sécurité** : `helmet` avec ses réglages par défaut (retire `X-Powered-By`, ajoute `X-Content-Type-Options`, `Strict-Transport-Security`, `Content-Security-Policy`, etc.). Swagger UI (`/docs`) fonctionne avec ces réglages.
+- **CORS** : liste blanche stricte définie par `CLIENT_URL` (une ou plusieurs origines séparées par des virgules, correspondance exacte, jamais de `*`). Méthodes `GET`, `POST`, `PATCH`, `DELETE` et `OPTIONS` ; en-têtes autorisés `Authorization` et `Content-Type` ; `credentials` désactivé (le jeton passe par l'en-tête, pas par un cookie) ; en-têtes exposés `Location` et `Retry-After`. Une origine absente de la liste ne reçoit aucun `Access-Control-Allow-Origin`.
 - **MongoDB Atlas** : utilisateur dédié aux droits limités, liste d'adresses IP autorisées.
 - **HTTPS** obligatoire en production.
 - **Secrets** (jeton TMDB, `JWT_SECRET`, URI MongoDB) uniquement dans les variables d'environnement, jamais dans Git ni dans le client.
@@ -527,7 +646,7 @@ React + Vite + Chart.js, qui consomme uniquement notre API (jamais TMDB directem
 | Catalogue | Filtres, tri, tableau paginé, date de mise à jour |
 | Fiche film | Détails, affiche, distribution, « Tu aimeras aussi », bouton « Ajouter à ma liste » |
 | Ma liste | Films gardés par l'utilisateur |
-| Statistiques | Indicateurs : nombre de films, note moyenne, genre le plus populaire<br>Graphiques : note par genre, rentabilité par genre, évolution par décennie |
+| Statistiques | Indicateurs : nombre de films, genre le plus représenté, langue la mieux notée<br>Graphiques : genres les plus représentés ou les mieux notés, langues les mieux notées, popularité et note |
 | Admin | Bouton « Lancer », statut du dernier run<br>Indicateurs : dernière exécution, films dans Bronze, taux d'échec<br>Graphiques : films mis à jour par jour, durée du pipeline, erreurs par exécution<br>Gestion des films |
 
 ---
@@ -547,27 +666,32 @@ Utilisées aujourd'hui et présentes dans `.env.example` (validées au démarrag
 NODE_ENV=development
 PORT=3000
 MONGODB_URI=
+JWT_SECRET=
+JWT_EXPIRES_IN=1h
+CLIENT_URL=http://localhost:5173
+TRUST_PROXY_HOPS=0
+PYTHON_BIN=python3
+PIPELINE_SCRIPT=pipeline/run.py
+PIPELINE_TIMEOUT_MS=7200000
+PIPELINE_CRON_ENABLED=false
+TMDB_API_KEY=
 ```
-`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`).
+`MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
-Le module d'orchestration utilise également, depuis le fichier `.env` local, `PYTHON_BIN`, `PIPELINE_SCRIPT`, `PIPELINE_TIMEOUT_MS`, `PIPELINE_CRON_ENABLED` et `ADMIN_PIPELINE_KEY` (voir la section 10). Ces paramètres ne sont pas nécessairement ajoutés à `.env.example` et ne sont pas validés par le schéma Joi actuel. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée par ce planificateur, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`.
+**Adresse MongoDB** : `MONGODB_URI` accepte les formes `mongodb+srv://` et `mongodb://`. Si le réseau bloque la forme `+srv` (erreur `querySrv`), utiliser l'adresse `mongodb://` avec la liste des serveurs, donnée par Atlas :
+```env
+MONGODB_URI=mongodb://<utilisateur>:<mot_de_passe>@<serveur1>:27017,<serveur2>:27017,<serveur3>:27017/bookmymovie?ssl=true&replicaSet=<nom>&authSource=admin
+```
+La base doit s'appeler `bookmymovie`, car les scripts Python utilisent ce nom.
+
+Les variables du pipeline (voir la section 10) sont aussi présentes dans `.env.example` et validées par Joi : `PYTHON_BIN` vaut `python3` par défaut (mettre `python` sous Windows) ; `PIPELINE_SCRIPT` vaut `pipeline/run.py` par défaut (chemin relatif au dossier de l'API) ; `PIPELINE_TIMEOUT_MS` vaut `7200000` (2 h) par défaut, entier ≥ 1000 ; `PIPELINE_CRON_ENABLED` vaut `false` par défaut et n'accepte que `true` ou `false` ; `TMDB_API_KEY` est facultative pour démarrer l'API, mais obligatoire pour lancer le pipeline. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`. Le lancement manuel est protégé par un jeton JWT admin : il n'y a plus de clé `ADMIN_PIPELINE_KEY`.
 
 Variables prévues pour les autres fonctionnalités du projet, à intégrer progressivement :
 ```env
-# Général
-CLIENT_URL=http://localhost:5173
-
-# Sécurité JWT (future intégration)
-JWT_SECRET=
-JWT_EXPIRES_IN=1h
-
 # TMDB
 TMDB_READ_TOKEN=
 TMDB_REGION=CA
 TMDB_LANGUAGE=fr-CA
-
-# Import initial
-IMPORT_TARGET=150000
 ```
 
 ### Installation
@@ -576,11 +700,10 @@ IMPORT_TARGET=150000
 npm install
 
 # Pipeline Python
-cd pipeline
-pip install -r requirements.txt
+python -m pip install -r src/pipeline/requirements.txt
 
-# Client
-cd ../client
+# Client (à venir)
+cd client
 npm install
 ```
 
@@ -589,13 +712,11 @@ npm install
 # API (http://localhost:3000, Swagger sur /docs)
 npm run start:dev
 
-# Client (http://localhost:5173)
+# Client, à venir (http://localhost:5173)
 cd client && npm run dev
 
-# Vérification du script de test Python (sans collecte réelle)
-python3 pipeline/test_run.py
-
-# Le futur pipeline complet utilisera pipeline/run.py lorsqu'il sera intégré
+# Vérification du pipeline Python (sans rien exécuter)
+python pipeline/run.py --check
 ```
 
 ### Environnements
@@ -617,6 +738,8 @@ python3 pipeline/test_run.py
 | Routes | Postman | `docs/postman/BookMyMovie.postman_collection.json` |
 
 Scénarios de sécurité testés : route admin sans jeton (401), avec un jeton user (403), entrée invalide (400), tentative d'injection NoSQL (400), trop de requêtes (429).
+
+Les tests de sécurité (`test/security/`) n'ont besoin ni de MongoDB ni du fichier `.env` : `npm run test:e2e -- security`.
 
 ---
 
@@ -643,11 +766,11 @@ npm run start:prod
 ## 17. Limites et biais
 
 - Données remplies par la communauté TMDB : erreurs et valeurs manquantes possibles.
-- Beaucoup de budgets et de recettes inconnus : la question Q2 porte sur un sous-ensemble.
+- Beaucoup de films ont peu ou pas de votes : les analyses de notes portent sur un sous-ensemble.
+- La collecte s'arrête à 500 pages par année, triées par popularité : les films peu connus sont moins présents.
 - Surreprésentation des films américains populaires.
 - Notes provenant seulement des utilisateurs de TMDB.
-- Les analyses sur l'affiche et les tendances dépendent du nombre de jours de collecte.
-- Limite de 512 Mo du plan gratuit d'Atlas : volume fixé à 150 000 films.
+- Limite de 512 Mo du plan gratuit d'Atlas : il faut surveiller la taille des données et des index.
 
 ---
 
@@ -663,7 +786,7 @@ npm run start:prod
 - [ ] Squelette React
 
 ### Sprint 2 — Nettoyage et API
-- [ ] `clean.py` (Bronze → Silver)
+- [ ] `silver.py` (Bronze → Silver)
 - [ ] `gold.py` (Silver → Gold)
 - [ ] Notebook EDA
 - [ ] Authentification JWT et rôles

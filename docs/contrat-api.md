@@ -176,7 +176,7 @@ La réponse paginée de `GET /movies` ajoute la date de mise à jour du catalogu
 
 ## 5. Analytics (résultats Gold – tableau de bord utilisateur)
 
-Toutes les routes lisent des collections **Gold précalculées** par le pipeline Python (pandas / NumPy). Toutes les réponses incluent :
+Toutes les routes lisent la collection **`gold`, précalculée** par le pipeline Python (pandas / NumPy). Toutes les réponses incluent :
 - `updatedAt` : date de la dernière production Gold (exigence 2.3 : « date de mise à jour des données »);
 - `parameters` : les seuils réellement appliqués (transparence sur les biais et limites, exigence 3.4).
 

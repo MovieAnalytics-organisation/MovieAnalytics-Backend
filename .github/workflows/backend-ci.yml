@@ -1,0 +1,25 @@
+name: Backend CI
+on:
+  push:
+    branches: [sprint-2, main]
+  pull_request:
+    branches: [sprint-2, main]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - run: pip install -r src/pipeline/requirements.txt
+      - run: python3 pipeline/run.py --check
+      - run: npm run lint
+      - run: node --experimental-vm-modules node_modules/jest/bin/jest.js --runInBand
+      - run: npm run test:e2e
+      - run: npm run build

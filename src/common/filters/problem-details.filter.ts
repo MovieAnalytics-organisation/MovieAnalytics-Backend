@@ -14,6 +14,7 @@ const TITLES: Record<number, string> = {
   403: 'Accès refusé',
   404: 'Ressource introuvable',
   409: "Conflit avec l'état actuel",
+  415: 'Type de contenu non pris en charge',
   429: 'Trop de requêtes',
   500: 'Erreur inattendue du serveur',
 };
@@ -53,6 +54,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     } else {
       const error = exception as Error;
       this.logger.error(error.message, error.stack);
+    }
+
+    if (status === HttpStatus.UNAUTHORIZED) {
+      response.setHeader('WWW-Authenticate', 'Bearer');
     }
 
     response
