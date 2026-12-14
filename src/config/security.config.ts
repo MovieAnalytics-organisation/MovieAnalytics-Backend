@@ -6,7 +6,10 @@ export const CORS_EXPOSED_HEADERS = ['Location', 'Retry-After'];
 
 export const THROTTLE_ERROR_MESSAGE = 'Trop de requêtes. Réessayez plus tard.';
 
-export const GLOBAL_THROTTLE = { ttl: 60_000, limit: 100 };
+export const GLOBAL_THROTTLE = { 
+  ttl: 60_000, 
+  limit: Number(process.env.THROTTLE_LIMIT ?? 100), 
+};
 export const LOGIN_THROTTLE = { default: { ttl: 60_000, limit: 5 } };
 export const REGISTRATION_THROTTLE = {
   default: { ttl: 60_000, limit: 5 },
