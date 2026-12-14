@@ -20,7 +20,11 @@
     "test:watch": "jest --watch",
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json"
+    "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./test/jest-e2e.json",
+    "test:regression:install": "npm ci --prefix test/postman",
+    "test:regression": "npm --prefix test/postman run regression",
+    "seed:test": "node --env-file=.env.test -r ts-node/register test/seeds/seed.ts",
+    "start:test": "node --env-file=.env.test -r ts-node/register test/start-test.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
