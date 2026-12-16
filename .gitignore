@@ -14,6 +14,7 @@ coverage/
 
 # Journaux
 *.log
+!docs/remise/exemple-journal.log
 npm-debug.log*
 logs/
 

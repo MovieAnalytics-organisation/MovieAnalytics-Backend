@@ -1,0 +1,237 @@
+{
+    "root_group": {
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+            "GET /movies (liste) répond 200": {
+                "id": "66fa129f0febcc62823b9365cea3bc32",
+                "passes": 1328,
+                "fails": 0,
+                "name": "GET /movies (liste) répond 200",
+                "path": "::GET /movies (liste) répond 200"
+            },
+            "GET /movies (filtres) répond 200": {
+                "fails": 0,
+                "name": "GET /movies (filtres) répond 200",
+                "path": "::GET /movies (filtres) répond 200",
+                "id": "e8aef8e8b18bb1d26a6cb0bfe6151650",
+                "passes": 1328
+            },
+            "GET /movies/:tmdbId répond 200": {
+                "name": "GET /movies/:tmdbId répond 200",
+                "path": "::GET /movies/:tmdbId répond 200",
+                "id": "e7cd3655c627ee1182e86d14a37e09f0",
+                "passes": 1328,
+                "fails": 0
+            },
+            "GET /stats/kpis répond 200": {
+                "name": "GET /stats/kpis répond 200",
+                "path": "::GET /stats/kpis répond 200",
+                "id": "aead92835e3a0b8985432c314e3ab84e",
+                "passes": 1328,
+                "fails": 0
+            },
+            "GET /stats/genres répond 200": {
+                "name": "GET /stats/genres répond 200",
+                "path": "::GET /stats/genres répond 200",
+                "id": "760011417c3428d1823877d12626b883",
+                "passes": 1328,
+                "fails": 0
+            },
+            "GET /stats/languages répond 200": {
+                "path": "::GET /stats/languages répond 200",
+                "id": "38e52e488d3ebcb486a57107e959f594",
+                "passes": 1328,
+                "fails": 0,
+                "name": "GET /stats/languages répond 200"
+            }
+        },
+        "name": ""
+    },
+    "metrics": {
+        "http_req_duration{expected_response:true}": {
+            "max": 2124.258,
+            "p(90)": 931.4752,
+            "p(95)": 959.0756,
+            "avg": 256.21767862968966,
+            "min": 26.49,
+            "med": 44.391
+        },
+        "http_req_duration{name:GET /stats/languages}": {
+            "avg": 273.2244149096383,
+            "min": 30.498,
+            "med": 44.007999999999996,
+            "max": 1090.409,
+            "p(90)": 936.4156,
+            "p(95)": 962.8988499999999,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_req_duration{name:GET /movies/:tmdbId}": {
+            "p(90)": 946.2522,
+            "p(95)": 957.844,
+            "avg": 256.8537311746989,
+            "min": 26.49,
+            "med": 42.737,
+            "max": 1069.382,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_reqs": {
+            "count": 7969,
+            "rate": 52.82297330699851
+        },
+        "http_req_blocked": {
+            "p(90)": 0.008,
+            "p(95)": 0.01,
+            "avg": 0.007277701091730345,
+            "min": 0,
+            "med": 0.002,
+            "max": 1.867
+        },
+        "http_req_failed": {
+            "fails": 7969,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_receiving": {
+            "p(90)": 0.103,
+            "p(95)": 0.136,
+            "avg": 0.04785794955452292,
+            "min": 0.01,
+            "med": 0.033,
+            "max": 2.125
+        },
+        "iterations": {
+            "count": 1328,
+            "rate": 8.80272412494592
+        },
+        "vus_max": {
+            "min": 50,
+            "max": 50,
+            "value": 50
+        },
+        "iteration_duration": {
+            "p(90)": 3999.2374463,
+            "p(95)": 4086.2901603,
+            "avg": 2538.5524610873517,
+            "min": 1218.449958,
+            "med": 2101.277375,
+            "max": 6935.888208
+        },
+        "http_req_waiting": {
+            "avg": 256.15815936754996,
+            "min": 26.449,
+            "med": 44.323,
+            "max": 2124.236,
+            "p(90)": 931.4324,
+            "p(95)": 959.0454
+        },
+        "checks": {
+            "passes": 7968,
+            "fails": 0,
+            "value": 1
+        },
+        "http_req_duration{name:GET /stats/kpis}": {
+            "avg": 252.96691792168602,
+            "min": 28.113,
+            "med": 43.5315,
+            "max": 1086.178,
+            "p(90)": 920.4576999999999,
+            "p(95)": 957.66355,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_req_duration{name:GET /movies (filtres)}": {
+            "avg": 276.5326197289158,
+            "min": 30.446,
+            "med": 45.119,
+            "max": 2124.258,
+            "p(90)": 939.2572,
+            "p(95)": 963.9943999999999,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_req_connecting": {
+            "p(95)": 0,
+            "avg": 0.00297741247333417,
+            "min": 0,
+            "med": 0,
+            "max": 1.668,
+            "p(90)": 0
+        },
+        "vus": {
+            "value": 2,
+            "min": 1,
+            "max": 50
+        },
+        "http_req_duration{name:GET /stats/genres}": {
+            "max": 2082.893,
+            "p(90)": 925.2592999999999,
+            "p(95)": 961.4862,
+            "avg": 255.86630647590397,
+            "min": 31.616,
+            "med": 44.4975,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0
+        },
+        "http_req_sending": {
+            "avg": 0.011661312586271969,
+            "min": 0.001,
+            "med": 0.008,
+            "max": 0.727,
+            "p(90)": 0.023,
+            "p(95)": 0.029
+        },
+        "http_req_duration{name:GET /movies (liste)}": {
+            "med": 46.5985,
+            "max": 2023.165,
+            "p(90)": 914.3056,
+            "p(95)": 953.05695,
+            "avg": 222.02803689759014,
+            "min": 28.853,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "data_received": {
+            "count": 29746316,
+            "rate": 197175.16075411506
+        },
+        "http_req_duration": {
+            "p(90)": 931.4752,
+            "p(95)": 959.0756,
+            "avg": 256.21767862968966,
+            "min": 26.49,
+            "med": 44.391,
+            "max": 2124.258,
+            "thresholds": {
+                "p(95)<500": true
+            }
+        },
+        "data_sent": {
+            "count": 775660,
+            "rate": 5141.506773159301
+        }
+    },
+    "setup_data": {
+        "tmdbId": 1584720
+    }
+}

@@ -3,7 +3,7 @@
 > Projet final — 420-514 Collecte et interprétation des données (Automne 2026), Cégep Marie-Victorin
 > Service de collecte, traitement et stockage de données avec une API RESTful
 
-BookMyMovie aide les gens à **trouver le bon film**. Le site permet de trier et filtrer des milliers de films, de voir les films à l'affiche au Canada, de recevoir des recommandations calculées par notre propre modèle, de garder ses films dans « Ma liste » et de consulter des statistiques sur le cinéma.
+BookMyMovie aide les gens à **trouver le bon film**. L'API permet de trier, filtrer et rechercher des centaines de milliers de films, et de consulter des statistiques sur le cinéma. Les films à l'affiche, les recommandations et « Ma liste » étaient prévus, mais ne sont pas réalisés dans la version remise (voir la section 18).
 
 Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont collectées automatiquement, stockées dans MongoDB, nettoyées et analysées avec Python (Bronze → Silver → Gold), puis exposées par une API REST NestJS sécurisée.
 
@@ -30,19 +30,20 @@ Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont coll
 17. [Limites et biais](#17-limites-et-biais)
 18. [Feuille de route](#18-feuille-de-route)
 19. [Crédits et licence des données](#19-crédits-et-licence-des-données)
+20. [Livrables de la remise](#20-livrables-de-la-remise)
 
 ---
 
 ## 1. Fonctionnalités
 
 ### Côté utilisateur
-- **Catalogue** trié et filtré : genre, année, note, durée, langue, avec pagination côté serveur.
+- **Catalogue** trié et filtré : genre, année, note, nombre de votes, langue, avec pagination côté serveur.
 - **Recherche** par titre.
-- **À l'affiche** au Canada, **bientôt en salle** et **tendances du jour**, mis à jour chaque nuit.
-- **Fiche d'un film** : résumé, affiche, réalisateur, acteurs, classement au Canada.
-- **« Tu aimeras aussi »** : 10 recommandations calculées par notre modèle.
-- **Ma liste** : ajouter ou retirer des films (compte requis).
-- **Statistiques** : 3 indicateurs et 3 graphiques issus des données Gold.
+- **Fiche d'un film** : titre, résumé, affiche, genres, date de sortie, note et popularité.
+- **Statistiques** : indicateurs et données des graphiques issus de la couche Gold (routes `/stats`).
+- **Compte** : inscription, connexion et profil.
+
+Non réalisé dans la version remise : films **à l'affiche**, **bientôt en salle** et **tendances du jour** ; recommandations **« Tu aimeras aussi »** ; **Ma liste**.
 
 ### Côté administrateur
 - Lancement manuel de la collecte et du traitement, avec suivi de la réussite ou de l'échec.
@@ -56,7 +57,7 @@ Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont coll
 
 | Public | Utilisation |
 |---|---|
-| Cinéphiles et grand public | Chercher un film, voir ce qui est à l'affiche, recevoir des recommandations, garder sa liste |
+| Cinéphiles et grand public | Chercher et filtrer des films, consulter leur fiche |
 | Personnes curieuses du marché du cinéma (étudiants, petits producteurs) | Consulter les statistiques par genre et par langue, et le lien entre popularité et note |
 | Administrateur | Surveiller la collecte, lancer le pipeline, gérer les films |
 
@@ -82,7 +83,7 @@ Les données viennent de l'API de **TMDB** (The Movie Database). Elles sont coll
 | `GET /discover/movie` | Collecte des films, année par année (1990 à 2025, ou l'année en cours en mode rapide) |
 | `GET /genre/movie/list` | Nom des genres |
 
-Routes prévues, pas encore utilisées :
+Routes prévues, non utilisées dans la version remise :
 
 | Route | Usage |
 |---|---|
@@ -145,13 +146,13 @@ bookmymovie/
 │   ├── configure-swagger.ts    # documentation OpenAPI
 │   ├── app.module.ts           # configuration, connexion MongoDB, modules
 │   ├── config/                 # configuration typée (base de données, sécurité)
-│   ├── common/                 # filtre d'erreurs, décorateurs, DTO communs
+│   ├── common/                 # filtre d'erreurs, journal des requêtes, décorateurs, DTO communs
 │   ├── health/                 # route d'état de l'API
 │   ├── collect/                # schémas de la collection bronze
 │   ├── movies/                 # films (silver) : filtres, tris, recherche, gestion
-│   ├── lists/                  # schéma des listes du jour (silver), routes à venir
+│   ├── lists/                  # schéma des listes du jour (silver), sans route
 │   ├── stats/                  # lecture de la collection gold
-│   ├── users/                  # comptes utilisateurs et « Ma liste » (movieIds)
+│   ├── users/                  # comptes utilisateurs
 │   ├── pipeline/               # exécution du Python, suivi pipeline_runs
 │   │   ├── bronze.py           # TMDB → bronze
 │   │   ├── silver.py           # bronze → silver
@@ -163,18 +164,28 @@ bookmymovie/
 │   ├── run.py                  # point d'entrée appelé par NestJS
 │   └── test_run.py             # petit script utilisé par les tests
 ├── scripts/
-│   └── migrate-collections.ts  # migration terminée, ne pas relancer (section 6)
-├── test/                       # tests e2e (Jest + Supertest)
+│   ├── migrate-collections.ts  # migration terminée, ne pas relancer (section 6)
+│   └── generate-openapi.ts     # export du document OpenAPI (sans MongoDB)
+├── test/
+│   ├── security/ movies/ stats/ pipeline/ migration/   # tests e2e (Jest + Supertest)
+│   ├── load/                   # tests de charge k6 et leurs résultats
+│   ├── postman/                # collection Postman et environnement (Newman)
+│   └── seeds/                  # données de test pour Newman (MongoDB local)
 ├── docs/
+│   ├── remise/                 # livrables de la remise (section 20)
 │   ├── analyses-biais-limites.md
 │   ├── contrat-api.md
-│   └── sources-donnees.md
+│   ├── sources-donnees.md
+│   └── tests-regression-newman.md
+├── .github/workflows/          # CI GitHub Actions (backend-ci.yml, newman-regression.yml)
+├── Dockerfile                  # image Node 24 + Python 3
 ├── package.json
 ├── .env.example
+├── .env.test.example
 └── README.md
 ```
 
-À venir : `client/` (application React), `notebooks/` (analyse exploratoire), `recommend.py` et `evaluate.py` (recommandations), `Dockerfile`, tests de charge, collection Postman et CI/CD.
+Hors de ce dépôt : `client/` (application React, déployée sur Render). Non réalisé : notebook d'analyse exploratoire, `recommend.py` et `evaluate.py` (recommandations).
 
 ---
 
@@ -187,7 +198,7 @@ La base `bookmymovie` contient **5 collections**.
 | `bronze` | Données brutes de TMDB, gardées telles quelles | `bronze.py` | `silver.py` |
 | `silver` | Films nettoyés, utilisés par le catalogue | `silver.py`, API (routes admin de `/movies`) | `gold.py`, API (`/movies`, et `/stats` avec des filtres) |
 | `gold` | Résultats d'analyse déjà calculés | `gold.py` | API (`/stats`) |
-| `users` | Comptes et « Ma liste » | API | API |
+| `users` | Comptes (champ `movieIds` prévu pour « Ma liste », sans route) | API | API |
 | `pipeline_runs` | Journal des exécutions du pipeline | API | API (`/admin`) |
 
 Volumes au 13 décembre 2026 : 333 305 films dans `bronze`, 333 259 films dans `silver` et 195 documents dans `gold`.
@@ -397,7 +408,9 @@ Les méthodes, les résultats et les limites sont dans [`docs/analyses-biais-lim
 
 ## 9. Recommandations (apprentissage machine)
 
-| Étape | Détail |
+> **Non réalisé.** Aucun modèle, aucun script (`recommend.py`, `evaluate.py`) et aucune route de recommandations n'existent dans la version remise. Le champ `recommendations` du schéma `silver` reste vide. Le tableau ci-dessous décrit seulement ce qui était prévu.
+
+| Étape prévue | Détail |
 |---|---|
 | Objectif | Pour chaque film, trouver les 10 films les plus semblables (« Tu aimeras aussi ») |
 | Modèle | Recommandation par contenu : texte = genres + mots-clés + réalisateur + acteurs → **TF-IDF** → **similarité cosinus** (scikit-learn) |
@@ -521,7 +534,8 @@ PIPELINE_COUNTS={"fetched":150,"inserted":100,"updated":40,"rejected":10}
 
 - **Base** : `/api/v1`
 - **Documentation interactive** : `/docs` (Swagger UI), document OpenAPI en JSON sur `/docs/openapi.json`
-- **Collection Postman** : `docs/postman/`
+- **Document OpenAPI exporté** : `docs/remise/openapi.json` (`npm run docs:openapi`, sans connexion à MongoDB)
+- **Collection Postman** : `test/postman/regression.postman_collection.json` (section 15)
 
 | Méthode | Route | Accès | Description |
 |---|---|---|---|
@@ -530,28 +544,21 @@ PIPELINE_COUNTS={"fetched":150,"inserted":100,"updated":40,"rejected":10}
 | GET | `/users/me` | user | Profil de l'utilisateur connecté |
 | GET | `/movies` | public | Catalogue paginé, filtré et trié, avec recherche (q) |
 | GET | `/movies/:tmdbId` | public | Détail d'un film |
-| GET | `/movies/:tmdbId/recommendations` | user | Recommandations de notre modèle |
 | POST | `/movies` | admin | Ajouter un film |
 | PATCH | `/movies/:tmdbId` | admin | Modifier un film |
 | DELETE | `/movies/:tmdbId` | admin | Supprimer un film |
-| GET | `/lists/now-playing` | user | Films à l'affiche au Canada |
-| GET | `/lists/upcoming` | user | Films à venir |
-| GET | `/lists/trending` | user | Tendances du jour |
 | GET | `/stats/kpis` | public | Indicateurs du tableau de bord (total de films, genre en tête, langue la mieux notée) |
 | GET | `/stats/genres` | public | Genres les plus représentés ou les mieux notés (Q1, Q3) |
 | GET | `/stats/languages` | public | Langues avec le plus de films bien notés (Q2) |
 | GET | `/stats/popularity-rating` | public | Corrélation popularité/note + échantillon pour le nuage de points (Q4) |
-| GET | `/me/watchlist` | user | Voir « Ma liste » |
-| POST | `/me/watchlist/:movieId` | user | Ajouter un film |
-| DELETE | `/me/watchlist/:movieId` | user | Retirer un film |
 | POST | `/admin/pipeline/run` | admin | Lancer collecte + traitement en arrière-plan (`202`, ou `409` si une exécution est déjà en cours) |
 | POST | `/admin/pipeline/run/quick` | admin | Lancer une collecte rapide + traitement (mêmes réponses) |
 | GET | `/admin/pipeline/runs` | admin | Historique des exécutions |
 | GET | `/admin/pipeline/runs/:id` | admin | Détail d'une exécution |
 | GET | `/admin/stats` | admin | Indicateurs de fonctionnement |
 
-> Routes **à venir** (en cours de développement) : `/movies/:tmdbId/recommendations`, `/lists/*`, `/me/watchlist*`.
-> Les routes admin (`/admin/*` et `POST`, `PATCH`, `DELETE /movies`) sont réservées au rôle `admin` (`@Roles('admin')`) : sans jeton `401`, avec le rôle `user` `403`. Les routes admin `POST`, `PATCH` et `DELETE /movies` seront réservées de la même façon ; le guard JWT global les protège déjà par défaut.
+> Routes prévues mais **non réalisées** : `/movies/:tmdbId/recommendations`, `/lists/now-playing`, `/lists/upcoming`, `/lists/trending` et `/me/watchlist`.
+> Les routes admin (`/admin/*` et `POST`, `PATCH`, `DELETE /movies`) sont réservées au rôle `admin` (`@Roles('admin')`) : sans jeton `401`, avec le rôle `user` `403`.
 
 ### Authentification dans Swagger
 Les routes protégées affichent un cadenas dans `/docs`. Pour les appeler : envoyer `POST /auth/tokens` avec le courriel et le mot de passe, copier la valeur de `accessToken` dans la réponse, cliquer sur le bouton **Authorize** et coller le jeton tel quel, sans écrire `Bearer`. Le jeton reste enregistré dans le navigateur après un rafraîchissement de la page, jusqu'à ce qu'on clique sur **Logout**.
@@ -621,26 +628,45 @@ Format d'erreur : Problem Details (`Content-Type: application/problem+json`). Le
 
 ## 12. Sécurité
 
-- **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`). Une route oubliée est donc protégée (401 sans jeton valide).
+- **Sécurité par défaut** : un guard JWT global exige un jeton valide sur toutes les routes, sauf celles marquées `@Public()` (`GET /health`, `POST /users`, `POST /auth/tokens`, `GET /movies`, `GET /movies/:tmdbId` et les routes `/stats`). Une route oubliée est donc protégée (401 sans jeton valide).
 - **Deux rôles** (`user`, `admin`) vérifiés côté serveur par un guard de rôles global, d'après le rôle relu en base à chaque requête (jamais une valeur envoyée par le client) : un compte supprimé est refusé (401) et un changement de rôle s'applique tout de suite, sans attendre l'expiration du jeton. Une route sans `@Roles` accepte tout utilisateur connecté ; `@Roles('admin')` refuse un `user` avec un 403.
 - **Mots de passe** hachés avec bcrypt, limités à 72 octets (au-delà, bcrypt ignorerait la fin du mot de passe).
 - **Validation des entrées** : `ValidationPipe` (`whitelist`, `forbidNonWhitelisted`, `transform`) et DTO `class-validator`.
 - **Injection NoSQL** : refus des opérateurs MongoDB (`$gt`, `$ne`…) dans les paramètres.
-- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par heure ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. `trust proxy` vaut `TRUST_PROXY_HOPS` : avec `1`, l'adresse IP réelle est lue dans `X-Forwarded-For` (hébergement derrière un proxy) ; avec `0` (par défaut), cet en-tête est ignoré, pour qu'un client ne puisse pas changer d'adresse IP en le falsifiant.
+- **Limitation de débit** : `@nestjs/throttler`, appliquée avant le guard JWT. Limite globale de 100 requêtes par minute, par adresse IP et par route (modifiable avec la variable `THROTTLE_LIMIT`) ; `POST /auth/tokens` : 5 par minute ; `POST /users` : 5 par minute ; `GET /health` n'est pas limitée. Au-delà, l'API répond 429 en Problem Details (« Trop de requêtes. Réessayez plus tard. ») avec l'en-tête `Retry-After`. Les valeurs sont des constantes dans `src/config/security.config.ts`. `trust proxy` vaut `TRUST_PROXY_HOPS` : avec `1`, l'adresse IP réelle est lue dans `X-Forwarded-For` (hébergement derrière un proxy) ; avec `0` (par défaut), cet en-tête est ignoré, pour qu'un client ne puisse pas changer d'adresse IP en le falsifiant.
 - **En-têtes de sécurité** : `helmet` avec ses réglages par défaut (retire `X-Powered-By`, ajoute `X-Content-Type-Options`, `Strict-Transport-Security`, `Content-Security-Policy`, etc.). Swagger UI (`/docs`) fonctionne avec ces réglages.
 - **CORS** : liste blanche stricte définie par `CLIENT_URL` (une ou plusieurs origines séparées par des virgules, correspondance exacte, jamais de `*`). Méthodes `GET`, `POST`, `PATCH`, `DELETE` et `OPTIONS` ; en-têtes autorisés `Authorization` et `Content-Type` ; `credentials` désactivé (le jeton passe par l'en-tête, pas par un cookie) ; en-têtes exposés `Location` et `Retry-After`. Une origine absente de la liste ne reçoit aucun `Access-Control-Allow-Origin`.
 - **MongoDB Atlas** : utilisateur dédié aux droits limités, liste d'adresses IP autorisées.
 - **HTTPS** obligatoire en production.
 - **Secrets** (jeton TMDB, `JWT_SECRET`, URI MongoDB) uniquement dans les variables d'environnement, jamais dans Git ni dans le client.
-- **Journalisation** des opérations et des échecs, sans mot de passe, jeton ni secret.
+- **Journalisation** des requêtes, des opérations et des échecs, sans mot de passe, jeton ni secret (voir ci-dessous).
+
+### Journaux
+
+Les journaux sont écrits par le `Logger` de NestJS sur la **sortie standard de la console** du serveur (terminal en développement, journal du conteneur ou de l'hébergeur en production). Aucun fichier de journal n'est créé par l'application, et les fichiers `*.log` ou le dossier `logs/` sont ignorés par Git. Sur Render, ils sont visibles dans l'onglet **Logs** du service. Un vrai extrait est fourni dans `docs/remise/exemple-journal.log` : l'API compilée y a été démarrée avec la base en mémoire des tests à la place de MongoDB (démarrage, puis une ligne par requête, dont une erreur 401 et deux erreurs 404).
+
+Format d'une ligne :
+
+```text
+[Nest] <pid>  - <date et heure locales>     <NIVEAU> [<contexte>] <message>
+```
+
+| Contexte | Contenu |
+|---|---|
+| `NestFactory`, `InstanceLoader`, `RoutesResolver`, `RouterExplorer`, `NestApplication` | Démarrage : modules chargés, routes enregistrées, serveur prêt |
+| `HTTP` | Une ligne par requête : méthode, chemin, code HTTP, durée en millisecondes (`src/common/middleware/request-logger.middleware.ts`). Niveau `LOG` pour 1xx à 3xx, `WARN` pour 4xx, `ERROR` pour 5xx |
+| `ProblemDetailsFilter` | Erreurs inattendues (500), avec la pile d'appels |
+| `PipelineService`, `PythonExecutionService`, `PipelineScheduler` | Début, fin et échec du pipeline, exécution déjà en cours (409) |
+
+Les en-têtes (dont `Authorization`), le corps des requêtes, l'URI MongoDB et les secrets ne sont jamais journalisés.
 
 ---
 
 ## 13. Application cliente
 
-React + Vite + Chart.js, qui consomme uniquement notre API (jamais TMDB directement).
+> Le client est déployé sur https://bookmymovie-5zjq.onrender.com (section 16), mais **son code n'est pas dans ce dépôt** (pas de dossier `client/`). En local, l'API accepte un client React + Vite sur `http://localhost:5173` (origine CORS par défaut). Le tableau ci-dessous décrit les pages prévues ; « à l'affiche », « Tu aimeras aussi » et « Ma liste » n'ont pas de route dans l'API.
 
-| Page | Contenu |
+| Page prévue | Contenu |
 |---|---|
 | Accueil | À l'affiche au Canada, tendances du jour, bientôt en salle |
 | Catalogue | Filtres, tri, tableau paginé, date de mise à jour |
@@ -654,7 +680,7 @@ React + Vite + Chart.js, qui consomme uniquement notre API (jamais TMDB directem
 ## 14. Installation et configuration
 
 ### Prérequis
-- Node.js 20+
+- Node.js 24 (version utilisée par le `Dockerfile` et la CI)
 - Python 3.11+
 - Un cluster MongoDB Atlas (ou MongoDB local)
 - Un jeton d'API TMDB
@@ -675,6 +701,7 @@ PIPELINE_SCRIPT=pipeline/run.py
 PIPELINE_TIMEOUT_MS=7200000
 PIPELINE_CRON_ENABLED=false
 TMDB_API_KEY=
+THROTTLE_LIMIT=100
 ```
 `MONGODB_URI` est obligatoire ; `PORT` vaut `3000` par défaut et `NODE_ENV` vaut `development` par défaut (`development`, `production` ou `test`). `JWT_SECRET` est obligatoire (32 caractères minimum) ; `JWT_EXPIRES_IN` vaut `1h` par défaut (un nombre suivi de `s`, `m`, `h` ou `d`, par exemple `30m`). `CLIENT_URL` contient l'origine du client autorisée par CORS, ou plusieurs origines séparées par des virgules (par exemple `https://app.exemple.com,http://localhost:5173`), sans chemin ni barre oblique finale ; elle vaut `http://localhost:5173` par défaut et elle est obligatoire quand `NODE_ENV` vaut `production`. `TRUST_PROXY_HOPS` est le nombre de proxys de confiance devant l'API (entier ≥ 0) : `0` par défaut, obligatoire quand `NODE_ENV` vaut `production` (`1` derrière le proxy de l'hébergeur, `0` si l'API est exposée directement).
 
@@ -684,15 +711,9 @@ MONGODB_URI=mongodb://<utilisateur>:<mot_de_passe>@<serveur1>:27017,<serveur2>:2
 ```
 La base doit s'appeler `bookmymovie`, car les scripts Python utilisent ce nom.
 
-Les variables du pipeline (voir la section 10) sont aussi présentes dans `.env.example` et validées par Joi : `PYTHON_BIN` vaut `python3` par défaut (mettre `python` sous Windows) ; `PIPELINE_SCRIPT` vaut `pipeline/run.py` par défaut (chemin relatif au dossier de l'API) ; `PIPELINE_TIMEOUT_MS` vaut `7200000` (2 h) par défaut, entier ≥ 1000 ; `PIPELINE_CRON_ENABLED` vaut `false` par défaut et n'accepte que `true` ou `false` ; `TMDB_API_KEY` est facultative pour démarrer l'API, mais obligatoire pour lancer le pipeline. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`. Le lancement manuel est protégé par un jeton JWT admin : il n'y a plus de clé `ADMIN_PIPELINE_KEY`.
+Les variables du pipeline (voir la section 10) sont aussi présentes dans `.env.example` et validées par Joi : `PYTHON_BIN` vaut `python3` par défaut ; sous Windows, mettre `PYTHON_BIN=python`, car `python3` y lance l'alias du Microsoft Store (le test `src/pipeline/python-execution.service.spec.ts` utilise `PYTHON_BIN` s'il existe, sinon `python` sous Windows et `python3` ailleurs) ; `PIPELINE_SCRIPT` vaut `pipeline/run.py` par défaut (chemin relatif au dossier de l'API) ; `PIPELINE_TIMEOUT_MS` vaut `7200000` (2 h) par défaut, entier ≥ 1000 ; `PIPELINE_CRON_ENABLED` vaut `false` par défaut et n'accepte que `true` ou `false` ; `TMDB_API_KEY` est facultative pour démarrer l'API, mais obligatoire pour lancer le pipeline. La fréquence du cron est fixée dans le code : `CRON_SCHEDULE` n'est pas une variable utilisée, et l'interpréteur se configure avec `PYTHON_BIN` plutôt que `PYTHON_PATH`. Le lancement manuel est protégé par un jeton JWT admin : il n'y a plus de clé `ADMIN_PIPELINE_KEY`.
 
-Variables prévues pour les autres fonctionnalités du projet, à intégrer progressivement :
-```env
-# TMDB
-TMDB_READ_TOKEN=
-TMDB_REGION=CA
-TMDB_LANGUAGE=fr-CA
-```
+`THROTTLE_LIMIT` (facultative, `100` par défaut) change la limite globale de requêtes par minute et par adresse IP.
 
 ### Installation
 ```bash
@@ -701,19 +722,12 @@ npm install
 
 # Pipeline Python
 python -m pip install -r src/pipeline/requirements.txt
-
-# Client (à venir)
-cd client
-npm install
 ```
 
 ### Lancement en développement
 ```bash
 # API (http://localhost:3000, Swagger sur /docs)
 npm run start:dev
-
-# Client, à venir (http://localhost:5173)
-cd client && npm run dev
 
 # Vérification du pipeline Python (sans rien exécuter)
 python pipeline/run.py --check
@@ -722,22 +736,29 @@ python pipeline/run.py --check
 ### Environnements
 | Environnement | Fichier | Base |
 |---|---|---|
-| Développement | `.env.development` | Base de développement |
-| Test | `.env.test` | Base de test (vidée avant les tests) |
+| Développement | `.env` (copie de `.env.example`) | MongoDB Atlas ou MongoDB local |
+| Tests Jest (unitaires et e2e) | aucun | Aucune base : les tests utilisent des modèles en mémoire |
+| Tests Newman | `.env.test` (copie de `.env.test.example`) | MongoDB local `127.0.0.1:27018` seulement (Atlas refusé par `test/test-config.ts`), vidée par `npm run seed:test` |
 | Production | Variables de l'hébergeur | Base de production |
 
 ---
 
 ## 15. Tests
 
-| Type | Outil | Commande |
+| Type | Outil | Commande ou fichier |
 |---|---|---|
-| Unitaires et e2e (fonctionnels + sécurité) | Jest + Supertest | `npm run test` / `npm run test:e2e` |
-| Couverture (≥ 70 % du code serveur) | Jest | `npm run test:cov` |
-| Charge | k6 | `k6 run tests/load/movies.js` |
-| Routes | Postman | `docs/postman/BookMyMovie.postman_collection.json` |
+| Unitaires | Jest | `npm run test` (`src/**/*.spec.ts`) |
+| e2e (fonctionnels, sécurité, pipeline, migration) | Jest + Supertest | `npm run test:e2e` (`test/**/*.e2e-spec.ts`, sans MongoDB) |
+| Couverture (≥ 70 % du code serveur) | Jest / Istanbul | `npm run test:cov:all` (tests unitaires + e2e) → `coverage/` |
+| Charge | k6 | `k6 run test/load/test-charge.js` |
+| Régression des routes | Postman / Newman | `test/postman/regression.postman_collection.json`, `npm run test:regression` (voir `docs/tests-regression-newman.md`) |
+| Intégration continue | GitHub Actions | `.github/workflows/backend-ci.yml` (lint, tests, build) et `.github/workflows/newman-regression.yml` (Newman) |
 
-Scénarios de sécurité testés : route admin sans jeton (401), avec un jeton user (403), entrée invalide (400), tentative d'injection NoSQL (400), trop de requêtes (429).
+**Couverture du code serveur** (`npm run test:cov:all`, 143 tests, 15 décembre 2026) : 86,78 % des lignes, 72,94 % des branches, 80,35 % des fonctions et 86,88 % des instructions. Le code mesuré exclut `main.ts`, les modules, les schémas, les DTO et l'ancien dossier `src/modules/`. Le rapport est copié dans `docs/remise/couverture/`.
+
+**Tests de charge** : les résultats et leur résumé sont dans `docs/remise/tests-charge/`. Aucune erreur sur 7 969 requêtes avec 50 utilisateurs, mais le seuil « 95 % des réponses en moins de 500 ms » n'est pas atteint (p95 de 959 ms).
+
+Scénarios de sécurité testés : route admin sans jeton (401), avec un jeton user (403), entrée invalide (400), trop de requêtes (429). L'injection NoSQL (opérateurs `$gt`, `$ne`… dans les paramètres) n'a pas de test dédié.
 
 Les tests de sécurité (`test/security/`) n'ont besoin ni de MongoDB ni du fichier `.env` : `npm run test:e2e -- security`.
 
@@ -745,21 +766,62 @@ Les tests de sécurité (`test/security/`) n'ont besoin ni de MongoDB ni du fich
 
 ## 16. Déploiement
 
-| Composant | Hébergement |
+| Élément | Adresse |
 |---|---|
-| Base de données | MongoDB Atlas |
-| API + pipeline Python | Render ou Railway (Dockerfile Node + Python), HTTPS inclus |
-| Client | Vercel ou Netlify, HTTPS inclus |
-| CI/CD | GitHub Actions : tests à chaque push, déploiement seulement si les tests passent |
+| API | https://bookmymovie-api.onrender.com (base des routes : `/api/v1`) |
+| Documentation Swagger | https://bookmymovie-api.onrender.com/docs |
+| Client | https://bookmymovie-5zjq.onrender.com |
 
-### Lancement en production
+Les deux services sont hébergés sur **Render**, en HTTPS (certificat fourni par Render). La base de données est sur **MongoDB Atlas**. Le code du client n'est pas dans ce dépôt.
+
+### API (Render, Web Service Docker)
+
+| Réglage | Valeur |
+|---|---|
+| Type de service | Web Service, environnement **Docker** (image construite avec le `Dockerfile` du dépôt : Node 24, Python 3, `npm run start:prod`) |
+| Branche déployée | `develop` |
+| Health Check Path | `/api/v1/health` |
+| `NODE_ENV` | `production` |
+| `TRUST_PROXY_HOPS` | `1` (l'API est derrière le proxy de Render) |
+| `CLIENT_URL` | Adresse du client : `https://bookmymovie-5zjq.onrender.com` |
+| `PIPELINE_CRON_ENABLED` | `false` (pas de collecte automatique sur le plan gratuit) |
+| `MONGODB_URI`, `JWT_SECRET`, `TMDB_API_KEY` | Secrets saisis seulement dans le tableau de bord de Render, jamais dans Git |
+
+Les autres variables gardent leur valeur par défaut (voir la section 14). Avec `NODE_ENV=production`, Mongoose ne crée pas les index au démarrage : ils existent déjà dans Atlas.
+
+### Client (Render, Static Site)
+
+| Réglage | Valeur |
+|---|---|
+| Type de service | Static Site |
+| Commande de build | `npm install && npm run build` |
+| Dossier publié | `dist` |
+| Variable | `VITE_API_URL` : adresse de l'API (`https://bookmymovie-api.onrender.com/api/v1`) |
+| Règle de réécriture | `/*` vers `/index.html` (action **Rewrite**), pour que les routes du client fonctionnent quand on recharge une page |
+
+### MongoDB Atlas
+
+Render n'a pas d'adresse IP de sortie fixe sur le plan gratuit : la liste d'accès réseau d'Atlas autorise donc `0.0.0.0/0`. La base reste protégée par l'utilisateur dédié, son mot de passe et TLS.
+
+### Mise en veille (plan gratuit)
+
+Sur le plan gratuit de Render, l'API s'endort après environ 15 minutes sans requête. La **première requête** après la mise en veille prend **environ 50 secondes**, le temps que le service redémarre ; les suivantes sont rapides.
+
+### Lancement en production (sans Render)
 ```bash
 npm run build
 npm run start:prod
 ```
 
-**URL de l'API** : _à compléter_
-**URL du client** : _à compléter_
+### Avec Docker
+```bash
+docker build -t movieanalytics-api .
+docker run --env-file .env -p 3000:3000 movieanalytics-api
+```
+
+### Intégration continue
+
+GitHub Actions sur `develop`, `sprint-2` et `main` : lint, tests unitaires et e2e, build (`.github/workflows/backend-ci.yml`) ; Newman (`.github/workflows/newman-regression.yml`).
 
 ---
 
@@ -776,42 +838,47 @@ npm run start:prod
 
 ## 18. Feuille de route
 
+État à la remise : `[x]` fait dans ce dépôt, `[ ]` non réalisé ou hors du dépôt.
+
 ### Sprint 1 — Base du projet et données
-- [ ] Validation du sujet et de la définition d'une observation
-- [ ] Dépôt, GitHub Projects, branches
-- [ ] Jeton TMDB et tests d'appels
+- [ ] Validation du sujet et de la définition d'une observation (hors du dépôt)
+- [x] Dépôt et branches (GitHub Projects : hors du dépôt)
+- [x] Jeton TMDB et tests d'appels
 - [x] MongoDB Atlas, utilisateur limité, `.env.example`
-- [ ] Import initial des films dans Bronze
-- [ ] Squelette NestJS (`/api/v1`, Swagger)
-- [ ] Squelette React
+- [x] Import initial des films dans Bronze
+- [x] Squelette NestJS (`/api/v1`, Swagger)
+- [ ] Squelette React (code hors de ce dépôt)
 
 ### Sprint 2 — Nettoyage et API
-- [ ] `silver.py` (Bronze → Silver)
-- [ ] `gold.py` (Silver → Gold)
-- [ ] Notebook EDA
-- [ ] Authentification JWT et rôles
-- [ ] CRUD des films (filtres, tris, pagination, recherche)
-- [ ] Routes `/stats` et `/lists`
-- [ ] Index MongoDB
+- [x] `silver.py` (Bronze → Silver)
+- [x] `gold.py` (Silver → Gold)
+- [ ] Notebook EDA (non réalisé)
+- [x] Authentification JWT et rôles
+- [x] CRUD des films (filtres, tris, pagination, recherche)
+- [x] Routes `/stats`
+- [ ] Routes `/lists` (non réalisé)
+- [x] Index MongoDB
 
 ### Sprint 3 — Automatisation, recommandations et site
-- [ ] Cron de chaque nuit
-- [ ] Exécution du Python depuis NestJS + `pipeline_runs`
-- [ ] `recommend.py` + route de recommandations
-- [ ] Routes admin et « Ma liste »
-- [ ] Pages utilisateur et graphiques
-- [ ] Tableau admin
-- [ ] Sécurité (throttler, helmet, CORS, validation, injection NoSQL)
-- [ ] Tests Jest fonctionnels et de sécurité
+- [x] Cron de chaque nuit
+- [x] Exécution du Python depuis NestJS + `pipeline_runs`
+- [ ] `recommend.py` + route de recommandations (non réalisé)
+- [x] Routes admin
+- [ ] « Ma liste » (non réalisé)
+- [ ] Pages utilisateur et graphiques (code hors de ce dépôt)
+- [ ] Tableau admin (code hors de ce dépôt)
+- [x] Sécurité (throttler, helmet, CORS, validation, injection NoSQL)
+- [x] Tests Jest fonctionnels et de sécurité
 
 ### Sprint 4 — Validation, déploiement et remise
-- [ ] `evaluate.py` (validation du modèle)
-- [ ] Dockerfile et déploiement HTTPS
-- [ ] GitHub Actions
-- [ ] Tests de charge k6 + rapport
-- [ ] Collection Postman et Swagger complets
-- [ ] Rapport de projet, rapport d'analyse, présentation
-- [ ] Vidéo de démo client et vidéo technique
+- [ ] `evaluate.py` (validation du modèle, non réalisé)
+- [x] Dockerfile
+- [x] Déploiement HTTPS sur Render (API et client)
+- [x] GitHub Actions
+- [x] Tests de charge k6 + rapport
+- [x] Collection Postman et Swagger complets
+- [ ] Rapport de projet, rapport d'analyse, présentation (hors du dépôt)
+- [ ] Vidéo de démo client et vidéo technique (hors du dépôt)
 
 ---
 
@@ -821,3 +888,30 @@ Ce projet utilise l'API TMDB mais n'est ni approuvé ni certifié par TMDB.
 Données fournies par [The Movie Database (TMDB)](https://www.themoviedb.org/), pour un usage non commercial.
 
 Projet scolaire réalisé dans le cadre du cours 420-514 au Cégep Marie-Victorin.
+
+---
+
+## 20. Livrables de la remise
+
+Tous les fichiers sont dans `docs/remise/`.
+
+| Livrable | Fichier | Comment le régénérer |
+|---|---|---|
+| Rapport de couverture (résumé texte) | `docs/remise/couverture/resume-couverture.txt` | `npm run test:cov:all` |
+| Rapport de couverture (HTML) | `docs/remise/couverture/lcov-report/index.html` | `npm run test:cov:all`, puis copier `coverage/lcov-report/` |
+| Document OpenAPI (Swagger) | `docs/remise/openapi.json` | `npm run docs:openapi` |
+| Exemple de journalisation | `docs/remise/exemple-journal.log` | Extrait de la console du serveur (section 12, « Journaux ») |
+| Résultats des tests de charge | `docs/remise/tests-charge/resume-charge.json`, `docs/remise/tests-charge/rapport-charge.html` (50 utilisateurs) | `k6 run test/load/test-charge.js` |
+| Résultats des tests de charge (10 utilisateurs) | `docs/remise/tests-charge/resume-charge-10vus.json`, `docs/remise/tests-charge/rapport-charge-10vus.html` | k6 |
+| Résumé des tests de charge | `docs/remise/tests-charge/resume.md` | — |
+
+Autres livrables dans le dépôt :
+
+| Livrable | Fichier |
+|---|---|
+| Collection Postman et environnement | `test/postman/regression.postman_collection.json`, `test/postman/test.postman_environment.json` |
+| Fichiers de configuration | `.env.example`, `.env.test.example`, `Dockerfile`, `.github/workflows/backend-ci.yml`, `.github/workflows/newman-regression.yml`, `jest.coverage.config.ts` |
+| Documentation | `README.md`, `docs/contrat-api.md`, `docs/sources-donnees.md`, `docs/analyses-biais-limites.md`, `docs/tests-regression-newman.md` |
+
+**API déployée** : https://bookmymovie-api.onrender.com (Swagger : https://bookmymovie-api.onrender.com/docs)
+**Client déployé** : https://bookmymovie-5zjq.onrender.com
