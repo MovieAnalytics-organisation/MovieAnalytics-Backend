@@ -1,8 +1,8 @@
 import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
-export function configureSwagger(app: INestApplication): void {
-  const config = new DocumentBuilder()
+export function buildSwaggerConfig() {
+  return new DocumentBuilder()
     .setTitle('MovieAnalytics API')
     .setDescription(
       "API REST de collecte, traitement et consultation de données de films (source : TMDB).\n\nPour appeler les routes protégées (cadenas), appelez d'abord POST /auth/tokens avec votre courriel et votre mot de passe, pour obtenir accessToken. En développement et en test, le nouveau jeton est appliqué automatiquement dans Swagger UI. Sinon, cliquez sur Authorize et collez accessToken sans écrire « Bearer ».",
@@ -25,6 +25,10 @@ export function configureSwagger(app: INestApplication): void {
     .addTag('Stats', 'Résultats Gold pour le tableau de bord utilisateur')
     .addTag('Pipeline', 'Collecte et traitement des données (administrateur)')
     .build();
+}
+
+export function configureSwagger(app: INestApplication): void {
+  const config = buildSwaggerConfig();
 
   const documentFactory = () => SwaggerModule.createDocument(app, config);
 

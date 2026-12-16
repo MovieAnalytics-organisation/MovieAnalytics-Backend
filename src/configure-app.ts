@@ -9,6 +9,7 @@ import { ValidationError } from 'class-validator';
 import type { Express } from 'express';
 import helmet from 'helmet';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
+import { requestLogger } from './common/middleware/request-logger.middleware';
 import {
   CORS_ALLOWED_HEADERS,
   CORS_EXPOSED_HEADERS,
@@ -50,6 +51,8 @@ export function configureApp(app: INestApplication): void {
     const expressApp = app.getHttpAdapter().getInstance() as Express;
     expressApp.set('trust proxy', trustedProxyHops);
   }
+
+  app.use(requestLogger);
 
   app.use(helmet());
 

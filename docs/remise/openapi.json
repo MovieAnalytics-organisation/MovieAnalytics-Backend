@@ -1,0 +1,1414 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "HealthController_check_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Le service est disponible."
+          }
+        },
+        "summary": "Vérifier l'état du service",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/movies": {
+      "get": {
+        "operationId": "MoviesController_findAll_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Numéro de page",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Nombre de films par page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Recherche dans le titre",
+            "schema": {
+              "maxLength": 100,
+              "example": "iron man",
+              "type": "string"
+            }
+          },
+          {
+            "name": "genre",
+            "required": false,
+            "in": "query",
+            "description": "Genre (en français, comme fourni par TMDB)",
+            "schema": {
+              "maxLength": 50,
+              "example": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Langue originale (code ISO 639-1)",
+            "schema": {
+              "example": "fr",
+              "type": "string"
+            }
+          },
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Année de sortie",
+            "schema": {
+              "minimum": 1874,
+              "maximum": 2100,
+              "example": 2008,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minRating",
+            "required": false,
+            "in": "query",
+            "description": "Note moyenne minimale (0 à 10)",
+            "schema": {
+              "minimum": 0,
+              "maximum": 10,
+              "example": 7,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minVotes",
+            "required": false,
+            "in": "query",
+            "description": "Nombre minimal de votes",
+            "schema": {
+              "minimum": 0,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Tri (préfixe - = décroissant)",
+            "schema": {
+              "default": "-popularity",
+              "type": "string",
+              "enum": [
+                "popularity",
+                "-popularity",
+                "voteAverage",
+                "-voteAverage",
+                "voteCount",
+                "-voteCount",
+                "releaseDate",
+                "-releaseDate"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Une page de films et ses métadonnées de pagination."
+          }
+        },
+        "summary": "Lister les films (paginé, filtres, tri)",
+        "tags": [
+          "Movies"
+        ]
+      },
+      "post": {
+        "operationId": "MoviesController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMovieDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Film créé."
+          },
+          "400": {
+            "description": "Données invalides."
+          },
+          "409": {
+            "description": "Un film avec cet identifiant existe déjà."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Ajouter un film (administrateur)",
+        "tags": [
+          "Movies"
+        ]
+      }
+    },
+    "/api/v1/movies/{tmdbId}": {
+      "get": {
+        "operationId": "MoviesController_findOne_v1",
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant TMDB du film",
+            "schema": {
+              "example": 1726,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Le film demandé."
+          },
+          "404": {
+            "description": "Aucun film avec cet identifiant."
+          }
+        },
+        "summary": "Consulter le détail d'un film",
+        "tags": [
+          "Movies"
+        ]
+      },
+      "patch": {
+        "operationId": "MoviesController_update_v1",
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant TMDB du film",
+            "schema": {
+              "example": 1726,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMovieDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Film modifié."
+          },
+          "400": {
+            "description": "Données invalides."
+          },
+          "404": {
+            "description": "Aucun film avec cet identifiant."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Modifier un film (administrateur)",
+        "tags": [
+          "Movies"
+        ]
+      },
+      "delete": {
+        "operationId": "MoviesController_remove_v1",
+        "parameters": [
+          {
+            "name": "tmdbId",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant TMDB du film",
+            "schema": {
+              "example": 1726,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Film supprimé."
+          },
+          "404": {
+            "description": "Aucun film avec cet identifiant."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Supprimer un film (administrateur)",
+        "tags": [
+          "Movies"
+        ]
+      }
+    },
+    "/api/v1/admin/pipeline/runs": {
+      "get": {
+        "operationId": "PipelineController_findRuns_v1",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "Numéro de page",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Exécutions par page",
+            "schema": {
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "description": "Statut de l'exécution",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "trigger",
+            "required": false,
+            "in": "query",
+            "description": "Déclencheur",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "scheduled",
+                "manual"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Une page d'exécutions, de la plus récente à la plus ancienne."
+          },
+          "400": {
+            "description": "Paramètres invalides."
+          },
+          "401": {
+            "description": "Jeton manquant, invalide ou expiré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au rôle admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Historique des exécutions du pipeline (administrateur)",
+        "tags": [
+          "Pipeline"
+        ]
+      }
+    },
+    "/api/v1/admin/pipeline/runs/{id}": {
+      "get": {
+        "operationId": "PipelineController_findRun_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "Identifiant de l'exécution",
+            "schema": {
+              "example": "6741a3e4c1d2e3f4a5061930",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "L'exécution demandée."
+          },
+          "400": {
+            "description": "Identifiant invalide."
+          },
+          "401": {
+            "description": "Jeton manquant, invalide ou expiré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au rôle admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aucune exécution avec cet identifiant."
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Détail d'une exécution du pipeline (administrateur)",
+        "tags": [
+          "Pipeline"
+        ]
+      }
+    },
+    "/api/v1/admin/stats": {
+      "get": {
+        "operationId": "PipelineController_getAdminStats_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Nombre d'exécutions, taux de réussite, durée moyenne, dernière exécution."
+          },
+          "401": {
+            "description": "Jeton manquant, invalide ou expiré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au rôle admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Indicateurs de fonctionnement du pipeline (administrateur)",
+        "tags": [
+          "Pipeline"
+        ]
+      }
+    },
+    "/api/v1/admin/pipeline/run": {
+      "post": {
+        "description": "Crée une exécution avec le déclencheur manual et lance le traitement en arrière-plan. Suivre l'avancement avec GET /admin/pipeline/runs/{id}.",
+        "operationId": "AdminPipelineController_startRun_v1",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "L'exécution a été créée et le traitement a commencé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRunStartedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton manquant, invalide ou expiré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au rôle admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Une exécution du pipeline est déjà en cours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Conflit avec l'état actuel",
+                  "status": 409,
+                  "detail": "Une exécution du pipeline est déjà en cours.",
+                  "instance": "/api/v1/admin/pipeline/run"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lancer le pipeline manuellement (administrateur)",
+        "tags": [
+          "Pipeline"
+        ]
+      }
+    },
+    "/api/v1/admin/pipeline/run/quick": {
+      "post": {
+        "operationId": "AdminPipelineController_startQuickRun_v1",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Collecte rapide lancée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PipelineRunStartedDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton invalide ou manquant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Réservé au rôle admin.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Une exécution du pipeline est déjà en cours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lancer une collecte rapide",
+        "tags": [
+          "Pipeline"
+        ]
+      }
+    },
+    "/api/v1/stats/kpis": {
+      "get": {
+        "operationId": "StatsController_getKpis_v1",
+        "parameters": [
+          {
+            "name": "genre",
+            "required": false,
+            "in": "query",
+            "description": "Genre du film",
+            "schema": {
+              "example": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Langue originale du film",
+            "schema": {
+              "example": "fr",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minMovies",
+            "required": false,
+            "in": "query",
+            "description": "Nombre minimal de films par langue",
+            "schema": {
+              "default": 0,
+              "example": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Les indicateurs les plus récents."
+          },
+          "404": {
+            "description": "Le pipeline n'a pas encore calculé les indicateurs."
+          }
+        },
+        "summary": "Indicateurs du tableau de bord utilisateur",
+        "tags": [
+          "Stats"
+        ]
+      }
+    },
+    "/api/v1/stats/genres": {
+      "get": {
+        "operationId": "StatsController_getGenres_v1",
+        "parameters": [
+          {
+            "name": "genre",
+            "required": false,
+            "in": "query",
+            "description": "Genre du film",
+            "schema": {
+              "example": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Langue originale du film",
+            "schema": {
+              "example": "fr",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minMovies",
+            "required": false,
+            "in": "query",
+            "description": "Nombre minimal de films par langue",
+            "schema": {
+              "default": 0,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Tri décroissant : averageRating (genres les mieux notés) ou movieCount (genres les plus représentés)",
+            "schema": {
+              "default": "averageRating",
+              "type": "string",
+              "enum": [
+                "averageRating",
+                "movieCount"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Une ligne par genre et la date de mise à jour."
+          },
+          "400": {
+            "description": "Paramètre sortBy invalide."
+          }
+        },
+        "summary": "Genres les plus représentés (sortBy=movieCount) ou les mieux notés (sortBy=averageRating)",
+        "tags": [
+          "Stats"
+        ]
+      }
+    },
+    "/api/v1/stats/languages": {
+      "get": {
+        "operationId": "StatsController_getLanguages_v1",
+        "parameters": [
+          {
+            "name": "genre",
+            "required": false,
+            "in": "query",
+            "description": "Genre du film",
+            "schema": {
+              "example": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Langue originale du film",
+            "schema": {
+              "example": "fr",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minMovies",
+            "required": false,
+            "in": "query",
+            "description": "Nombre minimal de films par langue",
+            "schema": {
+              "default": 0,
+              "example": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "sortBy",
+            "required": false,
+            "in": "query",
+            "description": "Tri décroissant : wellRatedCount (nombre de films bien notés), percentage (part de films bien notés) ou movieCount",
+            "schema": {
+              "default": "wellRatedCount",
+              "type": "string",
+              "enum": [
+                "wellRatedCount",
+                "percentage",
+                "movieCount"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Nombre de langues à retourner",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 10,
+              "example": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Une ligne par langue et la date de mise à jour."
+          },
+          "400": {
+            "description": "Paramètres invalides."
+          }
+        },
+        "summary": "Langues avec le plus de films bien notés",
+        "tags": [
+          "Stats"
+        ]
+      }
+    },
+    "/api/v1/stats/popularity-rating": {
+      "get": {
+        "operationId": "StatsController_getPopularityRating_v1",
+        "parameters": [
+          {
+            "name": "genre",
+            "required": false,
+            "in": "query",
+            "description": "Genre du film",
+            "schema": {
+              "example": "Action",
+              "type": "string"
+            }
+          },
+          {
+            "name": "language",
+            "required": false,
+            "in": "query",
+            "description": "Langue originale du film",
+            "schema": {
+              "example": "fr",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minMovies",
+            "required": false,
+            "in": "query",
+            "description": "Nombre minimal de films par langue",
+            "schema": {
+              "default": 0,
+              "example": 100,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coefficients de Pearson et de Spearman, et jusqu’à 2000 films (tmdbId, title, popularity, voteAverage)."
+          },
+          "404": {
+            "description": "Aucune donnée pour ce genre."
+          }
+        },
+        "summary": "Corrélation entre popularité et note, avec un échantillon pour le nuage de points",
+        "tags": [
+          "Stats"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "post": {
+        "operationId": "UsersController_create_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Le compte a été créé avec le rôle « user ».",
+            "headers": {
+              "Location": {
+                "description": "URL du compte créé",
+                "schema": {
+                  "type": "string",
+                  "example": "/api/v1/users/6740f1a2b3c4d5e6f7a8b9c0"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Les données sont invalides (courriel, mot de passe ou champ non permis comme role).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Cette adresse courriel est déjà utilisée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                },
+                "example": {
+                  "type": "about:blank",
+                  "title": "Conflit avec l'état actuel",
+                  "status": 409,
+                  "detail": "Cette adresse courriel est déjà utilisée.",
+                  "instance": "/api/v1/users"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de créations de compte. Réessayez plus tard.",
+            "headers": {
+              "Retry-After": {
+                "description": "Nombre de secondes à attendre avant de réessayer",
+                "schema": {
+                  "type": "integer",
+                  "example": 3600
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Créer un compte utilisateur",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "operationId": "UsersController_findMe_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Le profil de l'utilisateur connecté.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton manquant, invalide ou expiré.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Le compte n'existe plus.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Consulter le profil de l'utilisateur connecté",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/auth/tokens": {
+      "post": {
+        "operationId": "AuthController_createToken_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Le jeton a été créé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Les données sont invalides (courriel ou mot de passe).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Courriel ou mot de passe invalide.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Trop de tentatives de connexion. Réessayez plus tard.",
+            "headers": {
+              "Retry-After": {
+                "description": "Nombre de secondes à attendre avant de réessayer",
+                "schema": {
+                  "type": "integer",
+                  "example": 60
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetailsDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Se connecter et obtenir un jeton JWT",
+        "tags": [
+          "Auth"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "MovieAnalytics API",
+    "description": "API REST de collecte, traitement et consultation de données de films (source : TMDB).\n\nPour appeler les routes protégées (cadenas), appelez d'abord POST /auth/tokens avec votre courriel et votre mot de passe, pour obtenir accessToken. En développement et en test, le nouveau jeton est appliqué automatiquement dans Swagger UI. Sinon, cliquez sur Authorize et collez accessToken sans écrire « Bearer ».",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "État du service"
+    },
+    {
+      "name": "Auth",
+      "description": "Obtention du jeton JWT"
+    },
+    {
+      "name": "Users",
+      "description": "Comptes utilisateurs"
+    },
+    {
+      "name": "Movies",
+      "description": "Catalogue de films"
+    },
+    {
+      "name": "Stats",
+      "description": "Résultats Gold pour le tableau de bord utilisateur"
+    },
+    {
+      "name": "Pipeline",
+      "description": "Collecte et traitement des données (administrateur)"
+    }
+  ],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http",
+        "description": "Jeton JWT obtenu avec POST /auth/tokens (sans le mot « Bearer »)."
+      }
+    },
+    "schemas": {
+      "CreateMovieDto": {
+        "type": "object",
+        "properties": {
+          "tmdbId": {
+            "type": "number",
+            "description": "Identifiant TMDB unique",
+            "example": 1726,
+            "minimum": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Titre du film",
+            "example": "Iron Man",
+            "maxLength": 200
+          },
+          "releaseDate": {
+            "type": "string",
+            "description": "Date de sortie (AAAA-MM-JJ)",
+            "example": "2008-04-30"
+          },
+          "genres": {
+            "description": "Genres (en français)",
+            "example": [
+              "Action",
+              "Aventure"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": "string",
+            "description": "Langue originale (ISO 639-1)",
+            "example": "en"
+          },
+          "voteAverage": {
+            "type": "number",
+            "description": "Note moyenne (0 à 10)",
+            "example": 7.7,
+            "minimum": 0,
+            "maximum": 10
+          },
+          "voteCount": {
+            "type": "number",
+            "description": "Nombre de votes",
+            "example": 29254,
+            "minimum": 0
+          },
+          "popularity": {
+            "type": "number",
+            "description": "Popularité TMDB",
+            "example": 85.3,
+            "minimum": 0
+          },
+          "posterPath": {
+            "type": "string",
+            "description": "Chemin de l'affiche TMDB",
+            "example": "/uZrsDJkn0PPnGc51fQhtCqwPPVM.jpg"
+          }
+        },
+        "required": [
+          "tmdbId",
+          "title"
+        ]
+      },
+      "UpdateMovieDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Titre du film",
+            "example": "Iron Man",
+            "maxLength": 200
+          },
+          "releaseDate": {
+            "type": "string",
+            "description": "Date de sortie (AAAA-MM-JJ)",
+            "example": "2008-04-30"
+          },
+          "genres": {
+            "description": "Genres (en français)",
+            "example": [
+              "Action",
+              "Aventure"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "language": {
+            "type": "string",
+            "description": "Langue originale (ISO 639-1)",
+            "example": "en"
+          },
+          "voteAverage": {
+            "type": "number",
+            "description": "Note moyenne (0 à 10)",
+            "example": 7.7,
+            "minimum": 0,
+            "maximum": 10
+          },
+          "voteCount": {
+            "type": "number",
+            "description": "Nombre de votes",
+            "example": 29254,
+            "minimum": 0
+          },
+          "popularity": {
+            "type": "number",
+            "description": "Popularité TMDB",
+            "example": 85.3,
+            "minimum": 0
+          },
+          "posterPath": {
+            "type": "string",
+            "description": "Chemin de l'affiche TMDB",
+            "example": "/uZrsDJkn0PPnGc51fQhtCqwPPVM.jpg"
+          }
+        }
+      },
+      "ProblemDetailsDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Identifiant du type d'erreur",
+            "example": "about:blank"
+          },
+          "title": {
+            "type": "string",
+            "description": "Titre court de l'erreur",
+            "example": "Requête invalide"
+          },
+          "status": {
+            "type": "number",
+            "description": "Code de statut HTTP",
+            "example": 400
+          },
+          "detail": {
+            "type": "string",
+            "description": "Explication de l'erreur",
+            "example": "Les données envoyées sont invalides."
+          },
+          "instance": {
+            "type": "string",
+            "description": "Chemin de la requête",
+            "example": "/api/v1/users"
+          },
+          "errors": {
+            "description": "Liste des erreurs de validation",
+            "example": [
+              "L'adresse courriel est invalide."
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "instance"
+        ]
+      },
+      "PipelineRunStartedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifiant de l'exécution",
+            "example": "6741a3e4c1d2e3f4a5061930"
+          },
+          "type": {
+            "type": "string",
+            "description": "Type de traitement",
+            "example": "full"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "Déclencheur",
+            "enum": [
+              "scheduled",
+              "manual"
+            ],
+            "example": "manual"
+          },
+          "status": {
+            "type": "string",
+            "description": "Statut de l'exécution au moment de la réponse",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed"
+            ],
+            "example": "running"
+          },
+          "startedAt": {
+            "type": "string",
+            "description": "Date de début (ISO 8601, UTC)",
+            "format": "date-time",
+            "example": "2026-12-04T20:30:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "trigger",
+          "status",
+          "startedAt"
+        ]
+      },
+      "CreateUserDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Adresse courriel du compte (mise en minuscules, sans espaces autour)",
+            "example": "marie.tremblay@exemple.com"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mot de passe en clair, jamais conservé tel quel : au moins 8 caractères et au plus 72 octets (une lettre accentuée compte pour 2 octets)",
+            "example": "MotDePasse123",
+            "minLength": 8,
+            "maxLength": 72,
+            "format": "password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "UserResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Identifiant du compte",
+            "example": "6740f1a2b3c4d5e6f7a8b9c0"
+          },
+          "email": {
+            "type": "string",
+            "description": "Adresse courriel du compte",
+            "example": "marie.tremblay@exemple.com"
+          },
+          "role": {
+            "type": "string",
+            "description": "Rôle du compte",
+            "enum": [
+              "user",
+              "admin"
+            ],
+            "example": "user"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Date de création du compte (ISO 8601, UTC)",
+            "format": "date-time",
+            "example": "2026-11-30T15:00:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "createdAt"
+        ]
+      },
+      "CreateTokenDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "Adresse courriel du compte (mise en minuscules, sans espaces autour)",
+            "example": "marie.tremblay@exemple.com"
+          },
+          "password": {
+            "type": "string",
+            "description": "Mot de passe du compte",
+            "example": "MotDePasse123",
+            "format": "password"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "TokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "Jeton JWT à envoyer dans l'en-tête Authorization",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2NzQwZjFhMmIzYzRkNWU2ZjdhOGI5YzAiLCJyb2xlIjoidXNlciJ9.signature"
+          },
+          "tokenType": {
+            "type": "string",
+            "description": "Type de jeton",
+            "example": "Bearer"
+          },
+          "expiresIn": {
+            "type": "number",
+            "description": "Durée de validité du jeton, en secondes",
+            "example": 3600
+          }
+        },
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresIn"
+        ]
+      }
+    }
+  }
+}

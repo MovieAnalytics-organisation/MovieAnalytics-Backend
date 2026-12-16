@@ -1,9 +1,9 @@
 name: Backend CI
 on:
   push:
-    branches: [sprint-2, main]
+    branches: [develop, sprint-2, main]
   pull_request:
-    branches: [sprint-2, main]
+    branches: [develop, sprint-2, main]
 jobs:
   verify:
     runs-on: ubuntu-latest
