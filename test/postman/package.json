@@ -1,0 +1,11 @@
+{
+  "name": "movieanalytics-regression-tests",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "newman": "6.2.3"
+  },
+  "scripts": {
+    "regression": "newman run regression.postman_collection.json -e test.postman_environment.json --bail --delay-request 300 --timeout 120000 --timeout-request 10000 --ignore-redirects"
+  }
+}

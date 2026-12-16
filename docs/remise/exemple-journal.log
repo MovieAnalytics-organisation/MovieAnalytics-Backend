@@ -1,0 +1,59 @@
+# Application démarrée avec la base en mémoire des tests (test/support/in-memory-model.ts) au lieu de MongoDB, le 15 décembre 2026 : aucune connexion à une base réelle.
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] RootTestModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ConfigLoadedModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] CollectModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ListsModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] HealthModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ConfigHostModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ThrottlerModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] DiscoveryModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] AppModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] AdminModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ConfigModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] ScheduleModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MoviesModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] StatsModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] MongooseCoreModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] PipelineModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] UsersModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] JwtModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [InstanceLoader] AuthModule dependencies initialized
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] HealthController {/api/health} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/health, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] MoviesController {/api/movies} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/movies, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/movies/:tmdbId, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/movies, POST} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/movies/:tmdbId, PATCH} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/movies/:tmdbId, DELETE} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] PipelineController {/api/admin} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/admin/pipeline/runs, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/admin/pipeline/runs/:id, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/admin/stats, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] AdminPipelineController {/api/admin/pipeline} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/admin/pipeline/run, POST} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/admin/pipeline/run/quick, POST} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] StatsController {/api/stats} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/stats/kpis, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/stats/genres, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/stats/languages, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/stats/popularity-rating, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] UsersController {/api/users} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/users, POST} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/users/me, GET} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RoutesResolver] AuthController {/api/auth} (version: 1):
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [RouterExplorer] Mapped {/api/auth/tokens, POST} (version: 1) route
+[Nest] 20232  - 2026-12-15 20 h 48 min 53 s     LOG [NestApplication] Nest application successfully started
+[Nest] 20232  - 2026-12-15 20 h 48 min 54 s     LOG [HTTP] GET /api/v1/health 200 11.6 ms
+[Nest] 20232  - 2026-12-15 20 h 48 min 54 s     LOG [HTTP] GET /api/v1/movies?limit=5 200 10.3 ms
+[Nest] 20232  - 2026-12-15 20 h 48 min 55 s     LOG [HTTP] GET /api/v1/stats/genres 200 2.8 ms
+[Nest] 20232  - 2026-12-15 20 h 48 min 55 s    WARN [HTTP] GET /api/v1/users/me 401 2.9 ms
+[Nest] 20232  - 2026-12-15 20 h 48 min 55 s    WARN [HTTP] GET /api/v1/movies/999999999 404 2.5 ms
+[Nest] 20232  - 2026-12-15 20 h 48 min 56 s    WARN [HTTP] GET /api/v1/route-inexistante 404 1.4 ms
